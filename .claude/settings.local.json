@@ -2,7 +2,10 @@
   "permissions": {
     "allow": [
       "Bash(dir d:\\\\Code\\\\data-gen)",
-      "Bash(npx create-next-app@latest . --typescript --tailwind --eslint --app --src-dir --import-alias \"@/*\" --no-git --yes)"
+      "Bash(npx create-next-app@latest . --typescript --tailwind --eslint --app --src-dir --import-alias \"@/*\" --no-git --yes)",
+      "Bash(npm install:*)",
+      "Bash(npm run:*)",
+      "Bash(node_modules/.bin/next dev:*)"
     ]
   }
 }
