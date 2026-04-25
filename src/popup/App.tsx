@@ -1,0 +1,25 @@
+import { useState } from "react";
+
+import { Tabs, type TabItem } from "@/components/ui/tabs";
+import { ModelLookupTab } from "@/popup/tabs/ModelLookupTab";
+import { PlaceholderTab } from "@/popup/tabs/PlaceholderTab";
+import { QaGenerationTab } from "@/popup/tabs/QaGenerationTab";
+
+const TABS: TabItem[] = [
+  { id: "qa", label: "QA Gen", content: <QaGenerationTab /> },
+  { id: "model", label: "Model Lookup", content: <ModelLookupTab /> },
+  { id: "tab3", label: "Tab 3", content: <PlaceholderTab title="Tab 3" /> },
+  { id: "tab4", label: "Tab 4", content: <PlaceholderTab title="Tab 4" /> },
+];
+
+export default function App() {
+  const [active, setActive] = useState(TABS[0].id);
+  return (
+    <div className="flex flex-col">
+      <header className="px-3 pt-3">
+        <h1 className="text-sm font-semibold">Data Gen</h1>
+      </header>
+      <Tabs items={TABS} value={active} onChange={setActive} />
+    </div>
+  );
+}

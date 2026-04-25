@@ -1,25 +1,10 @@
-// ─── API response envelope ────────────────────────────────────────────────────
-
-export interface ApiResponse<T = unknown> {
-  data: T;
-  message?: string;
-  success: boolean;
+export interface DataEntry {
+  id: string;
+  title: string;
+  category: string;
+  amount: number;
+  notes: string;
+  createdAt: number;
 }
 
-export interface ApiError {
-  message: string;
-  statusCode: number;
-}
-
-// ─── Pagination ───────────────────────────────────────────────────────────────
-
-export interface PaginationMeta {
-  page: number;
-  pageSize: number;
-  total: number;
-  totalPages: number;
-}
-
-export interface PaginatedResponse<T> extends ApiResponse<T[]> {
-  meta: PaginationMeta;
-}
+export type NewDataEntry = Omit<DataEntry, "id" | "createdAt">;
