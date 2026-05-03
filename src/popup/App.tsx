@@ -1,6 +1,7 @@
 import { useState } from "react";
 
 import { Tabs, type TabItem } from "@/components/ui/tabs";
+import { MetaTitleTab } from "@/popup/tabs/MetaTitleTab";
 import { ModelLookupTab } from "@/popup/tabs/ModelLookupTab";
 import { PlaceholderTab } from "@/popup/tabs/PlaceholderTab";
 import { QaGenerationTab } from "@/popup/tabs/QaGenerationTab";
@@ -8,7 +9,7 @@ import { QaGenerationTab } from "@/popup/tabs/QaGenerationTab";
 const TABS: TabItem[] = [
   { id: "qa", label: "QA Gen", content: <QaGenerationTab /> },
   { id: "model", label: "Model Lookup", content: <ModelLookupTab /> },
-  { id: "tab3", label: "Tab 3", content: <PlaceholderTab title="Tab 3" /> },
+  { id: "metaTitle", label: "Meta Title", content: <MetaTitleTab /> },
   { id: "tab4", label: "Tab 4", content: <PlaceholderTab title="Tab 4" /> },
 ];
 

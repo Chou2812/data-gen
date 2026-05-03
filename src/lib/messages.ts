@@ -6,7 +6,7 @@ export type RuntimeMessage =
   | { type: "GET_ALL_ITEMS" }
   | { type: "REMOVE_ITEM"; payload: { id: string } }
   | { type: "CLEAR_ITEMS" }
-  | { type: "FETCH_HTML"; url: string };
+  | { type: "FETCH_HTML"; url: string; cookieOrigin?: string };
 
 export type RuntimeResponse<T extends RuntimeMessage["type"]> =
   T extends "ADD_ITEM"

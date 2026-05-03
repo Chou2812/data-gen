@@ -5,23 +5,21 @@ import { Button } from "@/components/ui/button";
 import { Tabs, type TabItem } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import type { QaResultRow } from "@/types/qa";
+import {
+  RESULTS_STORAGE_KEY,
+  type CompareTitleRow,
+  type MetaTitleRow,
+  type ResultEnvelope,
+} from "@/types/meta-title";
 
-type ColumnId =
-  | "type"
-  | "site"
-  | "model"
-  | "qaLink"
-  | "liveLink"
-  | "note";
-
-interface Column {
-  id: ColumnId;
+interface Column<Row> {
+  id: string;
   label: string;
-  optional?: boolean;
-  text: (row: QaResultRow) => string;
-  jira: (row: QaResultRow) => string;
-  html: (row: QaResultRow) => string;
-  cell: (row: QaResultRow) => ReactNode;
+  text: (row: Row) => string;
+  jira: (row: Row) => string;
+  html: (row: Row) => string;
+  cell: (row: Row) => ReactNode;
+  rowBg?: (row: Row) => string | undefined;
 }
 
 function escapeHtml(s: string): string {
@@ -33,15 +31,7 @@ function escapeHtml(s: string): string {
     .replace(/'/g, "&#39;");
 }
 
-function qaUrl(r: QaResultRow): string {
-  return r.modelUrl ? `https://p6-qa.samsung.com${r.modelUrl}` : "";
-}
-
-function liveUrl(r: QaResultRow): string {
-  return r.modelUrl ? `https://www.samsung.com${r.modelUrl}` : "";
-}
-
-function linkCell(url: string): ReactNode {
+function externalLink(url: string): ReactNode {
   if (!url) return <span className="text-muted-foreground">Not found</span>;
   return (
     <a
@@ -66,7 +56,15 @@ function jiraLink(url: string): string {
   return `[${url}|${url}]`;
 }
 
-const COLUMNS: Column[] = [
+// ---------- QA columns ----------
+function qaUrl(r: QaResultRow): string {
+  return r.modelUrl ? `https://p6-qa.samsung.com${r.modelUrl}` : "";
+}
+function liveUrl(r: QaResultRow): string {
+  return r.modelUrl ? `https://www.samsung.com${r.modelUrl}` : "";
+}
+
+const QA_COLUMNS: Column<QaResultRow>[] = [
   {
     id: "type",
     label: "Type",
@@ -85,6 +83,7 @@ const COLUMNS: Column[] = [
         {r.pimType}
       </span>
     ),
+    rowBg: (r) => r.dupColor || undefined,
   },
   {
     id: "site",
@@ -108,7 +107,7 @@ const COLUMNS: Column[] = [
     text: (r) => qaUrl(r) || "Not found",
     jira: (r) => jiraLink(qaUrl(r)),
     html: (r) => htmlLink(qaUrl(r)),
-    cell: (r) => linkCell(qaUrl(r)),
+    cell: (r) => externalLink(qaUrl(r)),
   },
   {
     id: "liveLink",
@@ -116,12 +115,11 @@ const COLUMNS: Column[] = [
     text: (r) => liveUrl(r) || "Not found",
     jira: (r) => jiraLink(liveUrl(r)),
     html: (r) => htmlLink(liveUrl(r)),
-    cell: (r) => linkCell(liveUrl(r)),
+    cell: (r) => externalLink(liveUrl(r)),
   },
   {
     id: "note",
     label: "Note",
-    optional: true,
     text: (r) => (r.error ? r.error : r.dupColor ? "Duplicate" : ""),
     jira: (r) => (r.error ? r.error : r.dupColor ? "Duplicate" : ""),
     html: (r) =>
@@ -141,22 +139,211 @@ const COLUMNS: Column[] = [
   },
 ];
 
+// ---------- Meta Title columns ----------
+const META_COLUMNS: Column<MetaTitleRow>[] = [
+  {
+    id: "url",
+    label: "URL",
+    text: (r) => r.url,
+    jira: (r) => jiraLink(r.url),
+    html: (r) => htmlLink(r.url),
+    cell: (r) => externalLink(r.url),
+  },
+  {
+    id: "title",
+    label: "Meta Title",
+    text: (r) => r.title || (r.error ? "" : "Not found"),
+    jira: (r) => r.title || (r.error ? "" : "Not found"),
+    html: (r) => escapeHtml(r.title || (r.error ? "" : "Not found")),
+    cell: (r) =>
+      r.title ? (
+        r.title
+      ) : (
+        <span className="text-muted-foreground">Not found</span>
+      ),
+  },
+  {
+    id: "source",
+    label: "Source",
+    text: (r) => r.source,
+    jira: (r) => r.source,
+    html: (r) => escapeHtml(r.source),
+    cell: (r) => (
+      <span className="text-[11px] text-muted-foreground">{r.source}</span>
+    ),
+  },
+  {
+    id: "note",
+    label: "Note",
+    text: (r) => r.error,
+    jira: (r) => r.error,
+    html: (r) =>
+      r.error ? `<span style="color:#dc2626">${escapeHtml(r.error)}</span>` : "",
+    cell: (r) =>
+      r.error ? <span className="text-destructive">{r.error}</span> : "",
+  },
+];
+
+// ---------- Compare Title columns ----------
+function matchBadge(m: CompareTitleRow["match"]): ReactNode {
+  if (m === "match")
+    return (
+      <span className="inline-block rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold uppercase text-emerald-700">
+        match
+      </span>
+    );
+  if (m === "diff")
+    return (
+      <span className="inline-block rounded-full bg-red-100 px-1.5 py-0.5 text-[10px] font-bold uppercase text-red-700">
+        diff
+      </span>
+    );
+  return (
+    <span className="inline-block rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold uppercase text-amber-700">
+      missing
+    </span>
+  );
+}
+
+const COMPARE_COLUMNS: Column<CompareTitleRow>[] = [
+  {
+    id: "key",
+    label: "Model Key",
+    text: (r) => r.modelKey,
+    jira: (r) => r.modelKey,
+    html: (r) => escapeHtml(r.modelKey),
+    cell: (r) => <span className="font-mono">{r.modelKey || "—"}</span>,
+    rowBg: (r) =>
+      r.match === "diff"
+        ? "rgba(254, 226, 226, 0.55)"
+        : r.match === "missing"
+          ? "rgba(254, 243, 199, 0.55)"
+          : undefined,
+  },
+  {
+    id: "match",
+    label: "Match",
+    text: (r) => r.match,
+    jira: (r) => r.match,
+    html: (r) => escapeHtml(r.match),
+    cell: (r) => matchBadge(r.match),
+  },
+  {
+    id: "qaUrl",
+    label: "QA URL",
+    text: (r) => r.qaUrl,
+    jira: (r) => jiraLink(r.qaUrl),
+    html: (r) => htmlLink(r.qaUrl),
+    cell: (r) => externalLink(r.qaUrl),
+  },
+  {
+    id: "qaTitle",
+    label: "QA Title",
+    text: (r) => r.qaTitle,
+    jira: (r) => r.qaTitle,
+    html: (r) => escapeHtml(r.qaTitle),
+    cell: (r) => r.qaTitle || <span className="text-muted-foreground">—</span>,
+  },
+  {
+    id: "liveUrl",
+    label: "Live URL",
+    text: (r) => r.liveUrl,
+    jira: (r) => jiraLink(r.liveUrl),
+    html: (r) => htmlLink(r.liveUrl),
+    cell: (r) => externalLink(r.liveUrl),
+  },
+  {
+    id: "liveTitle",
+    label: "Live Title",
+    text: (r) => r.liveTitle,
+    jira: (r) => r.liveTitle,
+    html: (r) => escapeHtml(r.liveTitle),
+    cell: (r) => r.liveTitle || <span className="text-muted-foreground">—</span>,
+  },
+  {
+    id: "note",
+    label: "Note",
+    text: (r) => r.error,
+    jira: (r) => r.error,
+    html: (r) =>
+      r.error ? `<span style="color:#dc2626">${escapeHtml(r.error)}</span>` : "",
+    cell: (r) =>
+      r.error ? <span className="text-destructive">{r.error}</span> : "",
+  },
+];
+
+// ---------- Top-level page ----------
 export function Results() {
-  const [rows, setRows] = useState<QaResultRow[] | null>(null);
+  const [envelope, setEnvelope] = useState<ResultEnvelope | null>(null);
   const [activeTab, setActiveTab] = useState("all");
 
   useEffect(() => {
     if (typeof chrome === "undefined" || !chrome.storage?.session) {
-      setRows([]);
+      setEnvelope({ kind: "qa", rows: [] });
       return;
     }
-    chrome.storage.session.get("pimResults", (out) => {
-      setRows((out.pimResults as QaResultRow[] | undefined) ?? []);
-    });
+    chrome.storage.session.get(
+      [RESULTS_STORAGE_KEY, "pimResults"],
+      (out) => {
+        const env = out[RESULTS_STORAGE_KEY] as ResultEnvelope | undefined;
+        if (env) {
+          setEnvelope(env);
+          return;
+        }
+        // Backward compat with the legacy `pimResults` key.
+        const legacy = out.pimResults as QaResultRow[] | undefined;
+        setEnvelope({ kind: "qa", rows: legacy ?? [] });
+      },
+    );
   }, []);
 
+  if (envelope === null) {
+    return <p className="text-sm text-muted-foreground">Loading…</p>;
+  }
+
+  if (envelope.kind === "qa") {
+    return <QaResultsView rows={envelope.rows} active={activeTab} setActive={setActiveTab} />;
+  }
+  if (envelope.kind === "metaTitle") {
+    const flavorLabel = envelope.flavor === "qa" ? "QA" : "Live";
+    return (
+      <div className="text-sm">
+        <h1 className="mb-4 text-lg font-semibold">
+          Meta Title — {flavorLabel}
+        </h1>
+        <ResultsTable
+          rows={envelope.rows}
+          columns={META_COLUMNS}
+          emptyMessage="No URLs were processed."
+        />
+      </div>
+    );
+  }
+  // compareTitle
+  return (
+    <div className="text-sm">
+      <h1 className="mb-4 text-lg font-semibold">
+        Meta Title — Compare QA vs Live
+      </h1>
+      <ResultsTable
+        rows={envelope.rows}
+        columns={COMPARE_COLUMNS}
+        emptyMessage="No URL pairs were compared."
+      />
+    </div>
+  );
+}
+
+function QaResultsView({
+  rows,
+  active,
+  setActive,
+}: {
+  rows: QaResultRow[];
+  active: string;
+  setActive: (id: string) => void;
+}) {
   const deduped = useMemo<QaResultRow[]>(() => {
-    if (!rows) return [];
     const seen = new Set<string>();
     return rows
       .filter((r) => {
@@ -168,9 +355,10 @@ export function Results() {
       .map((r) => ({ ...r, dupColor: "" }));
   }, [rows]);
 
-  if (rows === null) {
-    return <p className="text-sm text-muted-foreground">Loading…</p>;
-  }
+  const dedupedColumns = useMemo(
+    () => QA_COLUMNS.filter((c) => c.id !== "note"),
+    [],
+  );
 
   const tabs: TabItem[] = [
     {
@@ -179,7 +367,7 @@ export function Results() {
       content: (
         <ResultsTable
           rows={rows}
-          includeNote
+          columns={QA_COLUMNS}
           emptyMessage="No results found."
         />
       ),
@@ -190,7 +378,7 @@ export function Results() {
       content: (
         <ResultsTable
           rows={deduped}
-          includeNote={false}
+          columns={dedupedColumns}
           emptyMessage="No results found."
           countSuffix={
             rows.length - deduped.length > 0
@@ -205,37 +393,31 @@ export function Results() {
   return (
     <div className="text-sm">
       <h1 className="mb-4 text-lg font-semibold">QA Generation — Results</h1>
-      <Tabs items={tabs} value={activeTab} onChange={setActiveTab} />
+      <Tabs items={tabs} value={active} onChange={setActive} />
     </div>
   );
 }
 
-function ResultsTable({
+function ResultsTable<Row>({
   rows,
-  includeNote,
+  columns,
   emptyMessage,
   countSuffix = "",
 }: {
-  rows: QaResultRow[];
-  includeNote: boolean;
+  rows: Row[];
+  columns: Column<Row>[];
   emptyMessage: string;
   countSuffix?: string;
 }) {
-  const availableColumns = useMemo(
-    () => COLUMNS.filter((c) => includeNote || c.id !== "note"),
-    [includeNote],
-  );
-
-  const [selected, setSelected] = useState<Set<ColumnId>>(
-    () =>
-      new Set(availableColumns.length > 0 ? [availableColumns[0].id] : []),
+  const [selected, setSelected] = useState<Set<string>>(
+    () => new Set(columns.length > 0 ? [columns[0].id] : []),
   );
   const [excelCopied, setExcelCopied] = useState(false);
   const [jiraCopied, setJiraCopied] = useState(false);
 
-  const activeColumns = availableColumns.filter((c) => selected.has(c.id));
+  const activeColumns = columns.filter((c) => selected.has(c.id));
 
-  function toggleColumn(id: ColumnId) {
+  function toggleColumn(id: string) {
     setSelected((prev) => {
       const next = new Set(prev);
       if (next.has(id)) {
@@ -303,6 +485,14 @@ function ResultsTable({
       .then(() => flash(setJiraCopied));
   }
 
+  function rowBg(row: Row): string | undefined {
+    for (const c of columns) {
+      const bg = c.rowBg?.(row);
+      if (bg) return bg;
+    }
+    return undefined;
+  }
+
   return (
     <div className="pt-4">
       <div className="mb-3 flex items-center gap-3">
@@ -335,7 +525,7 @@ function ResultsTable({
         <table className="w-full border-collapse text-xs">
           <thead>
             <tr>
-              {availableColumns.map((c) => {
+              {columns.map((c) => {
                 const isOn = selected.has(c.id);
                 return (
                   <th
@@ -369,21 +559,18 @@ function ResultsTable({
           </thead>
           <tbody>
             {rows.map((row, i) => {
-              const cellStyle = row.dupColor
-                ? { background: row.dupColor }
-                : undefined;
+              const bg = rowBg(row);
+              const cellStyle = bg ? { background: bg } : undefined;
               return (
-                <tr
-                  key={`${row.pimType}-${row.siteCode}-${row.modelKeyword}-${i}`}
-                >
-                  {availableColumns.map((c) => {
+                <tr key={i}>
+                  {columns.map((c) => {
                     const isOn = selected.has(c.id);
                     return (
                       <td
                         key={c.id}
                         className={cn(
-                          "break-all border border-border px-2.5 py-1.5",
-                          isOn && !row.dupColor && "bg-[#1428A0]/5",
+                          "break-all border border-border px-2.5 py-1.5 align-top",
+                          isOn && !bg && "bg-[#1428A0]/5",
                         )}
                         style={cellStyle}
                       >

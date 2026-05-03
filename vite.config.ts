@@ -14,7 +14,11 @@ export default defineConfig({
   server: {
     port: 5173,
     strictPort: true,
+    host: "127.0.0.1",
     hmr: { port: 5173 },
+    cors: {
+      origin: [/chrome-extension:\/\//],
+    },
   },
   build: {
     outDir: "dist",
@@ -23,6 +27,7 @@ export default defineConfig({
       input: {
         main: path.resolve(__dirname, "index.html"),
         results: path.resolve(__dirname, "results.html"),
+        offscreen: path.resolve(__dirname, "offscreen.html"),
       },
     },
   },

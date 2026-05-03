@@ -30,6 +30,7 @@ function makeId(): string {
 
 async function fetchHtml(
   rawUrl: string,
+  cookieOrigin?: string,
 ): Promise<
   | { ok: true; status: number; html: string; finalUrl: string }
   | { ok: false; error: string; status?: number }
@@ -44,9 +45,12 @@ async function fetchHtml(
     return { ok: false, error: `Unsupported protocol: ${parsed.protocol}` };
   }
 
+  // When cookieOrigin is set, mirror QA Gen by sourcing cookies from that
+  // origin (e.g. the Samsung author host) instead of the request's own host.
+  const lookupOrigin = cookieOrigin || parsed.origin;
   let cookieHeader = "";
   try {
-    const cookies = await chrome.cookies.getAll({ url: parsed.origin });
+    const cookies = await chrome.cookies.getAll({ url: lookupOrigin });
     cookieHeader = cookies.map((c) => `${c.name}=${c.value}`).join("; ");
   } catch {
     // best-effort — continue without cookie header
@@ -120,7 +124,7 @@ chrome.runtime.onMessage.addListener(
             return;
           }
           case "FETCH_HTML": {
-            sendResponse(await fetchHtml(message.url));
+            sendResponse(await fetchHtml(message.url, message.cookieOrigin));
             return;
           }
           case "QA_GET_STATE":

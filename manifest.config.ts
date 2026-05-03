@@ -20,6 +20,7 @@ export default defineManifest({
     "unlimitedStorage",
     "tabs",
     "cookies",
+    "offscreen",
   ],
   host_permissions: [
     "https://p6-ap-author.samsung.com/*",

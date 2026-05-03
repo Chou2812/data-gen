@@ -2,6 +2,7 @@ import type { QaResponse } from "@/lib/qa-messages";
 import { fetchEntryInfo, randBetween } from "@/lib/qa-api";
 import { dupKey, getDuplicateColorMap } from "@/lib/qa-utils";
 import { loadQaState, saveQaState, type QaState } from "@/lib/qa-state";
+import { RESULTS_STORAGE_KEY } from "@/types/meta-title";
 import type { PimType, QaEntry, QaResultRow } from "@/types/qa";
 
 const BATCH_SIZE = 50;
@@ -270,7 +271,9 @@ async function runLoop() {
   if (succeeded > 0) {
     const rows = buildResultRows(cur.entries);
     try {
-      await chrome.storage.session.set({ pimResults: rows });
+      await chrome.storage.session.set({
+        [RESULTS_STORAGE_KEY]: { kind: "qa", rows },
+      });
       await chrome.tabs.create({
         url: chrome.runtime.getURL("results.html"),
       });

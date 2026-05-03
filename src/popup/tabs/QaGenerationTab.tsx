@@ -1,15 +1,19 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   AlertCircle,
+  Check,
   CheckCheck,
+  CheckCircle2,
   Loader2,
   Play,
   Square,
   Trash2,
   X,
+  XCircle,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { cn } from "@/lib/utils";
 import { dupKey, getDuplicateColorMap } from "@/lib/qa-utils";
@@ -22,11 +26,14 @@ import {
   SITE_OPTIONS,
 } from "@/types/qa";
 
-const STATUS_ICON: Record<EntryStatus, string> = {
-  idle: "",
-  running: "⏳",
-  succeeded: "✅",
-  failed: "❌",
+const FIELD_CLASS =
+  "flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50";
+
+const STATUS_ICON: Record<EntryStatus, ReactNode> = {
+  idle: null,
+  running: <Loader2 className="size-3.5 animate-spin text-muted-foreground" />,
+  succeeded: <CheckCircle2 className="size-3.5 text-emerald-600" />,
+  failed: <XCircle className="size-3.5 text-destructive" />,
 };
 
 export function QaGenerationTab() {
@@ -148,47 +155,66 @@ export function QaGenerationTab() {
 
   return (
     <div className="flex flex-col gap-3 p-3">
-      <div className="flex flex-col gap-2">
-        <div className="flex gap-2">
-          <select
-            value={siteDraft}
-            onChange={(e) => setSiteDraft(e.target.value)}
-            className="flex h-8 flex-1 rounded-md border border-input bg-transparent px-2 text-xs shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-          >
-            {SITE_OPTIONS.map((o) => (
-              <option key={o.value} value={o.value}>
-                {o.label}
-              </option>
-            ))}
-          </select>
-          <select
-            value={pimDraft}
-            onChange={(e) => setPimDraft(e.target.value as PimType)}
-            className="flex h-8 w-20 rounded-md border border-input bg-transparent px-2 text-xs shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-          >
-            <option value="b2c">B2C</option>
-            <option value="b2b">B2B</option>
-          </select>
-        </div>
-        <Label htmlFor="qa-bulk" className="sr-only">
-          Model keywords
-        </Label>
-        <textarea
-          id="qa-bulk"
-          value={bulkDraft}
-          onChange={(e) => setBulkDraft(e.target.value)}
-          placeholder={"UA85U8500HKXXT\nUA55U8500HKXXT\nUA43U8500HKXXT\n..."}
-          className="h-20 w-full resize-y rounded-md border border-input bg-transparent px-2 py-1 font-mono text-xs shadow-sm placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
-        />
-        <div className="flex items-center justify-between">
+      <Card>
+        <CardHeader className="p-3 pb-2">
+          <CardTitle className="text-sm">Add models</CardTitle>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-2 p-3 pt-0">
+          <div className="flex gap-2">
+            <div className="flex-1">
+              <Label htmlFor="qa-site" className="sr-only">
+                Site
+              </Label>
+              <select
+                id="qa-site"
+                value={siteDraft}
+                onChange={(e) => setSiteDraft(e.target.value)}
+                className={FIELD_CLASS}
+              >
+                {SITE_OPTIONS.map((o) => (
+                  <option key={o.value} value={o.value}>
+                    {o.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div className="w-24">
+              <Label htmlFor="qa-pim" className="sr-only">
+                PIM type
+              </Label>
+              <select
+                id="qa-pim"
+                value={pimDraft}
+                onChange={(e) => setPimDraft(e.target.value as PimType)}
+                className={FIELD_CLASS}
+              >
+                <option value="b2c">B2C</option>
+                <option value="b2b">B2B</option>
+              </select>
+            </div>
+          </div>
+          <Label htmlFor="qa-bulk" className="sr-only">
+            Model keywords
+          </Label>
+          <textarea
+            id="qa-bulk"
+            value={bulkDraft}
+            onChange={(e) => setBulkDraft(e.target.value)}
+            placeholder={"UA85U8500HKXXT\nUA55U8500HKXXT\nUA43U8500HKXXT\n..."}
+            className={cn(FIELD_CLASS, "h-24 resize-y py-2 font-mono text-xs leading-snug")}
+          />
+        </CardContent>
+        <CardFooter className="flex items-center justify-between p-3 pt-0">
           <span className="text-[11px] text-muted-foreground">
             One model keyword per line
           </span>
           <Button size="sm" onClick={onAdd} disabled={!bulkDraft.trim()}>
             Add
           </Button>
-        </div>
-      </div>
+        </CardFooter>
+      </Card>
+
+      <ProgressSummary entries={entries} running={running} />
 
       {groupB2c.length > 0 && (
         <EntryGroup
@@ -209,37 +235,144 @@ export function QaGenerationTab() {
         />
       )}
 
-      <div className="flex flex-wrap gap-2">
-        <Button
-          className="flex-1"
-          onClick={onStart}
-          disabled={running || entries.length === 0}
-        >
-          {running ? <Loader2 className="animate-spin" /> : <Play />}
-          Start
-        </Button>
-        <Button variant="destructive" onClick={onStop} disabled={!running}>
-          <Square />
-          Stop
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={onSelectSucceeded}
-          disabled={!hasSucceeded}
-          title="Re-select all entries that completed successfully"
-        >
-          <CheckCheck />
-          Select all ✅
-        </Button>
-        <Button variant="outline" size="sm" onClick={onClearAll}>
-          <Trash2 />
-          Clear
-        </Button>
+      <div className="sticky bottom-0 -mx-3 -mb-3 flex flex-col gap-2 border-t border-border bg-background/95 p-3 backdrop-blur supports-[backdrop-filter]:bg-background/80">
+        <div className="flex gap-2">
+          <Button
+            className="flex-1"
+            onClick={onStart}
+            disabled={running || entries.length === 0}
+          >
+            {running ? <Loader2 className="animate-spin" /> : <Play />}
+            {running ? "Running…" : "Start"}
+          </Button>
+          <Button
+            variant="destructive"
+            onClick={onStop}
+            disabled={!running}
+          >
+            <Square />
+            Stop
+          </Button>
+        </div>
+        <div className="flex gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            className="flex-1"
+            onClick={onSelectSucceeded}
+            disabled={!hasSucceeded}
+            title="Re-check all entries that completed successfully"
+          >
+            <CheckCheck />
+            Reselect successful
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            className="flex-1"
+            onClick={onClearAll}
+            disabled={entries.length === 0}
+          >
+            <Trash2 />
+            Clear all
+          </Button>
+        </div>
+        {status && (
+          <div className="flex items-start gap-1.5 rounded-md bg-muted px-2 py-1.5 text-[11px] text-muted-foreground">
+            <AlertCircle className="mt-0.5 size-3 shrink-0" />
+            <span className="break-words">{status}</span>
+          </div>
+        )}
       </div>
+    </div>
+  );
+}
 
-      {status && (
-        <p className="text-xs text-muted-foreground">{status}</p>
+function RowCheckbox({ checked }: { checked: boolean }) {
+  return (
+    <span
+      role="checkbox"
+      aria-checked={checked}
+      className={cn(
+        "flex size-4 shrink-0 items-center justify-center rounded border transition-colors",
+        checked
+          ? "border-primary bg-primary text-primary-foreground"
+          : "border-input bg-background",
+      )}
+    >
+      {checked && <Check className="size-3" strokeWidth={3} />}
+    </span>
+  );
+}
+
+function ProgressSummary({
+  entries,
+  running,
+}: {
+  entries: QaEntry[];
+  running: boolean;
+}) {
+  const total = entries.length;
+  if (total === 0) return null;
+
+  const succeeded = entries.filter((e) => e.status === "succeeded").length;
+  const failed = entries.filter((e) => e.status === "failed").length;
+  const inFlight = entries.filter((e) => e.status === "running").length;
+  const completed = succeeded + failed;
+  const pending = total - completed - inFlight;
+
+  const showBar = running || completed > 0;
+  const allDone = !running && completed === total;
+  const succeededPct = (succeeded / total) * 100;
+  const failedPct = (failed / total) * 100;
+  const inFlightPct = (inFlight / total) * 100;
+
+  return (
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-center justify-between text-[11px]">
+        <div className="flex items-center gap-2">
+          <span className="font-medium text-foreground">
+            {completed}/{total}
+          </span>
+          {succeeded > 0 && (
+            <span className="text-emerald-600">{succeeded} done</span>
+          )}
+          {failed > 0 && (
+            <span className="text-destructive">{failed} failed</span>
+          )}
+          {inFlight > 0 && (
+            <span className="text-muted-foreground">{inFlight} running</span>
+          )}
+          {pending > 0 && !running && completed === 0 && (
+            <span className="text-muted-foreground">{pending} pending</span>
+          )}
+        </div>
+        {allDone && (
+          <span
+            className={cn(
+              "font-medium",
+              failed === 0 ? "text-emerald-600" : "text-destructive",
+            )}
+          >
+            {failed === 0 ? "All complete" : "Finished with errors"}
+          </span>
+        )}
+      </div>
+      {showBar && (
+        <div className="flex h-1.5 overflow-hidden rounded-full bg-muted">
+          <div
+            className="bg-emerald-500 transition-[width] duration-300"
+            style={{ width: `${succeededPct}%` }}
+          />
+          <div
+            className="bg-destructive transition-[width] duration-300"
+            style={{ width: `${failedPct}%` }}
+          />
+          <div
+            className="animate-pulse bg-primary/60 transition-[width] duration-300"
+            style={{ width: `${inFlightPct}%` }}
+          />
+        </div>
       )}
     </div>
   );
@@ -265,10 +398,20 @@ function EntryGroup({
 
   return (
     <div className="flex flex-col gap-1">
-      <div className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
-        {label}
+      <div className="flex items-center justify-between">
+        <div className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+          {label}
+        </div>
+        <span
+          className={cn(
+            "rounded-full px-1.5 py-0.5 text-[10px] font-semibold tabular-nums",
+            badgeClass,
+          )}
+        >
+          {entries.length}
+        </span>
       </div>
-      <div className="overflow-hidden rounded-md border border-border">
+      <div className="overflow-hidden rounded-md border border-border bg-card">
         {entries.map((entry) => {
           const dupColor = colorMap[dupKey(entry)] || "";
           const hasError = entry.status === "failed" && !!entry.error;
@@ -278,13 +421,22 @@ function EntryGroup({
               className="flex flex-col border-b border-border last:border-b-0"
               style={dupColor ? { background: dupColor } : undefined}
             >
-              <div className="flex items-center gap-2 px-2 py-1 text-xs">
-                <input
-                  type="checkbox"
-                  checked={entry.checked}
-                  onChange={(e) => onToggle(entry.id, e.target.checked)}
-                  className="cursor-pointer"
-                />
+              <div
+                role="button"
+                tabIndex={0}
+                onClick={() => onToggle(entry.id, !entry.checked)}
+                onKeyDown={(e) => {
+                  if (e.key === " " || e.key === "Enter") {
+                    e.preventDefault();
+                    onToggle(entry.id, !entry.checked);
+                  }
+                }}
+                className={cn(
+                  "flex cursor-pointer select-none items-center gap-2 px-2 py-1.5 text-xs transition-colors hover:bg-accent/50",
+                  entry.checked && "bg-accent/30",
+                )}
+              >
+                <RowCheckbox checked={entry.checked} />
                 <span
                   className={cn(
                     "rounded-full px-1.5 py-0.5 text-[10px] font-bold uppercase",
@@ -318,7 +470,10 @@ function EntryGroup({
                 </span>
                 <button
                   type="button"
-                  onClick={() => onRemove(entry.id)}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onRemove(entry.id);
+                  }}
                   className="rounded text-muted-foreground hover:text-destructive"
                   aria-label="Remove"
                 >
