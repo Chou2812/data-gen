@@ -17,9 +17,37 @@ export interface CompareTitleRow {
   error: string;
 }
 
+export interface ModelLookupResultRow {
+  url: string;
+  modelCode: string;
+  modelName: string;
+  source: string;
+  error: string;
+}
+
+export interface WorkflowResultRow {
+  modelKeyword: string;
+  modelCode: string;
+  marketingName: string;
+  requestTitle: string;
+  pageUrl: string;
+  workflowTitle: string;
+  status: string;
+  startTime: string;
+  error: string;
+  rawResponse: string;
+}
+
 export type ResultEnvelope =
   | { kind: "qa"; rows: import("./qa").QaResultRow[] }
   | { kind: "metaTitle"; flavor: MetaTitleKind; rows: MetaTitleRow[] }
-  | { kind: "compareTitle"; rows: CompareTitleRow[] };
+  | { kind: "compareTitle"; rows: CompareTitleRow[] }
+  | { kind: "modelLookup"; rows: ModelLookupResultRow[] }
+  | {
+      kind: "workflow";
+      siteCode: string;
+      pimType: import("./qa").PimType;
+      rows: WorkflowResultRow[];
+    };
 
 export const RESULTS_STORAGE_KEY = "latestResults";

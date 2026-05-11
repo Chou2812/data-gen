@@ -1,14 +1,23 @@
 import { defineManifest } from "@crxjs/vite-plugin";
 import pkg from "./package.json";
 
+const ICON_PATHS = {
+  16: "icons/icon.png",
+  32: "icons/icon.png",
+  48: "icons/icon.png",
+  128: "icons/icon.png",
+};
+
 export default defineManifest({
   manifest_version: 3,
   name: "Data Gen",
   description: "Capture form data into the service worker and export to Excel.",
   version: pkg.version,
+  icons: ICON_PATHS,
   action: {
     default_popup: "index.html",
     default_title: "Data Gen",
+    default_icon: ICON_PATHS,
   },
   background: {
     service_worker: "src/background/service-worker.ts",

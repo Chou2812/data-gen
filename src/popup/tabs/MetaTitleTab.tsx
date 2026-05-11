@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { Loader2, Play } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { ExternalLink, Loader2, Play, RotateCcw, Square } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -11,19 +11,19 @@ import {
 } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import { Tabs, type TabItem } from "@/components/ui/tabs";
-import { extractMetaTitle } from "@/lib/extract-meta";
-import { extractModelCode } from "@/lib/extract-model";
-import { sendMessage } from "@/lib/messages";
-import { SAMSUNG_BASE } from "@/lib/qa-api";
+import {
+  isMetaProgress,
+  sendMetaMessage,
+} from "@/lib/meta-messages";
+import {
+  DEFAULT_META_STATE,
+  type MetaJobKind,
+  type MetaJobState,
+} from "@/lib/meta-state";
+import { openResultsTab } from "@/lib/open-results";
 import { isExtensionContext } from "@/lib/qa-messages";
 import { cn } from "@/lib/utils";
-import {
-  RESULTS_STORAGE_KEY,
-  type CompareTitleRow,
-  type MetaTitleKind,
-  type MetaTitleRow,
-  type ResultEnvelope,
-} from "@/types/meta-title";
+import type { MetaTitleKind } from "@/types/meta-title";
 
 const FIELD_CLASS =
   "flex h-9 w-full rounded-md border border-input bg-transparent px-3 py-1 text-sm shadow-sm transition-colors placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50";
@@ -33,24 +33,49 @@ const TEXTAREA_CLASS = cn(
   "h-28 resize-y py-2 font-mono text-xs leading-snug",
 );
 
+function useMetaState(): MetaJobState {
+  const [state, setState] = useState<MetaJobState>(DEFAULT_META_STATE);
+
+  useEffect(() => {
+    if (!isExtensionContext()) return;
+    let alive = true;
+
+    void sendMetaMessage({ type: "META_GET_STATE" }).then((r) => {
+      if (alive && r.ok) setState(r.state);
+    });
+
+    const onMessage = (msg: unknown) => {
+      if (isMetaProgress(msg)) setState(msg.state);
+    };
+    chrome.runtime.onMessage.addListener(onMessage);
+    return () => {
+      alive = false;
+      chrome.runtime.onMessage.removeListener(onMessage);
+    };
+  }, []);
+
+  return state;
+}
+
 export function MetaTitleTab() {
   const [active, setActive] = useState("qa");
+  const state = useMetaState();
 
   const tabs: TabItem[] = [
     {
       id: "qa",
       label: "For QA",
-      content: <FetchTitlesPanel kind="qa" />,
+      content: <FetchTitlesPanel kind="qa" state={state} />,
     },
     {
       id: "live",
       label: "For Live",
-      content: <FetchTitlesPanel kind="live" />,
+      content: <FetchTitlesPanel kind="live" state={state} />,
     },
     {
       id: "compare",
       label: "Compare Title",
-      content: <CompareTitlesPanel />,
+      content: <CompareTitlesPanel state={state} />,
     },
   ];
 
@@ -68,23 +93,17 @@ function parseUrls(raw: string): string[] {
     .filter(Boolean);
 }
 
-interface FetchProgress {
-  done: number;
-  total: number;
-  failed: number;
-}
-
-function ProgressBlock({ progress }: { progress: FetchProgress | null }) {
-  if (!progress) return null;
-  const pct = progress.total ? (progress.done / progress.total) * 100 : 0;
+function ProgressBlock({ state }: { state: MetaJobState }) {
+  if (state.total === 0) return null;
+  const pct = state.total ? (state.done / state.total) * 100 : 0;
   return (
     <div className="flex flex-col gap-1.5">
       <div className="flex items-center justify-between text-[11px]">
         <span className="font-medium">
-          {progress.done}/{progress.total}
+          {state.done}/{state.total}
         </span>
-        {progress.failed > 0 && (
-          <span className="text-destructive">{progress.failed} failed</span>
+        {state.failed > 0 && (
+          <span className="text-destructive">{state.failed} failed</span>
         )}
       </div>
       <div className="h-1.5 overflow-hidden rounded-full bg-muted">
@@ -93,19 +112,55 @@ function ProgressBlock({ progress }: { progress: FetchProgress | null }) {
           style={{ width: `${pct}%` }}
         />
       </div>
+      {state.status && (
+        <p className="text-[11px] text-muted-foreground">{state.status}</p>
+      )}
     </div>
   );
 }
 
-function FetchTitlesPanel({ kind }: { kind: MetaTitleKind }) {
-  const [input, setInput] = useState("");
-  const [running, setRunning] = useState(false);
-  const [progress, setProgress] = useState<FetchProgress | null>(null);
-  const [error, setError] = useState<string>("");
+function OtherJobNotice({ runningKind }: { runningKind: MetaJobKind }) {
+  const label =
+    runningKind === "qa"
+      ? "For QA"
+      : runningKind === "live"
+        ? "For Live"
+        : "Compare Title";
+  return (
+    <p className="rounded-md bg-amber-100 px-2 py-1.5 text-[11px] text-amber-900">
+      Another Meta Title job is running on the “{label}” sub-tab. Switch
+      there to see progress, or stop it before starting a new one.
+    </p>
+  );
+}
 
+function FetchTitlesPanel({
+  kind,
+  state,
+}: {
+  kind: MetaTitleKind;
+  state: MetaJobState;
+}) {
+  const [input, setInput] = useState("");
+  const [error, setError] = useState("");
+  const initRef = useRef(false);
+
+  // Restore textarea when this sub-tab owns the in-memory job.
+  useEffect(() => {
+    if (initRef.current) return;
+    if (state.kind === kind && state.qaUrls.length > 0) {
+      setInput(state.qaUrls.join("\n"));
+    }
+    initRef.current = true;
+  }, [kind, state.kind, state.qaUrls]);
+
+  const isOurs = state.kind === kind;
+  const otherRunning = state.running && !isOurs;
+  const ourRunning = state.running && isOurs;
+  const ourRows = isOurs ? state.metaRows : [];
   const flavorLabel = kind === "qa" ? "QA" : "Live";
 
-  async function onSubmit() {
+  async function onStart() {
     const urls = parseUrls(input);
     if (!urls.length) return;
     if (!isExtensionContext()) {
@@ -113,33 +168,33 @@ function FetchTitlesPanel({ kind }: { kind: MetaTitleKind }) {
       return;
     }
     setError("");
-    setRunning(true);
-    setProgress({ done: 0, total: urls.length, failed: 0 });
-
-    const rows: MetaTitleRow[] = [];
-    let failed = 0;
-    const cookieOrigin = kind === "qa" ? SAMSUNG_BASE : undefined;
-    for (let i = 0; i < urls.length; i++) {
-      const url = urls[i];
-      const r = await sendMessage({ type: "FETCH_HTML", url, cookieOrigin });
-      if (!r.ok) {
-        failed++;
-        rows.push({ url, title: "", source: "", error: r.error });
-      } else {
-        const meta = extractMetaTitle(r.html);
-        rows.push({
-          url,
-          title: meta.title ?? "",
-          source: meta.source,
-          error: "",
-        });
-      }
-      setProgress({ done: i + 1, total: urls.length, failed });
-    }
-
-    await openResults({ kind: "metaTitle", flavor: kind, rows });
-    setRunning(false);
+    const r = await sendMetaMessage({
+      type: "META_START_FETCH",
+      flavor: kind,
+      urls,
+    });
+    if (!r.ok) setError(r.error);
   }
+
+  async function onStop() {
+    await sendMetaMessage({ type: "META_STOP" });
+  }
+
+  async function onReset() {
+    await sendMetaMessage({ type: "META_RESET" });
+    setInput("");
+    setError("");
+  }
+
+  async function onOpenResults() {
+    await openResultsTab({
+      kind: "metaTitle",
+      flavor: kind,
+      rows: ourRows,
+    });
+  }
+
+  const hasCompleted = !ourRunning && ourRows.length > 0;
 
   return (
     <div className="flex flex-col gap-3 p-3">
@@ -155,7 +210,7 @@ function FetchTitlesPanel({ kind }: { kind: MetaTitleKind }) {
             id={`meta-${kind}`}
             value={input}
             onChange={(e) => setInput(e.target.value)}
-            disabled={running}
+            disabled={ourRunning}
             placeholder={
               kind === "qa"
                 ? "https://p6-qa.samsung.com/...\nhttps://p6-qa.samsung.com/..."
@@ -164,40 +219,102 @@ function FetchTitlesPanel({ kind }: { kind: MetaTitleKind }) {
             className={TEXTAREA_CLASS}
           />
         </CardContent>
-        <CardFooter className="flex items-center justify-between p-3 pt-0">
+        <CardFooter className="flex items-center justify-between gap-2 p-3 pt-0">
           <span className="text-[11px] text-muted-foreground">
             One URL per line
           </span>
-          <Button
-            size="sm"
-            onClick={onSubmit}
-            disabled={running || !input.trim()}
-          >
-            {running ? <Loader2 className="animate-spin" /> : <Play />}
-            {running ? "Fetching…" : "Fetch titles"}
-          </Button>
+          <div className="flex gap-2">
+            {ourRunning ? (
+              <Button size="sm" variant="destructive" onClick={onStop}>
+                <Square />
+                Stop
+              </Button>
+            ) : (
+              <Button
+                size="sm"
+                onClick={onStart}
+                disabled={otherRunning || !input.trim()}
+              >
+                {ourRunning ? <Loader2 className="animate-spin" /> : <Play />}
+                Fetch titles
+              </Button>
+            )}
+            {!ourRunning && ourRows.length > 0 && (
+              <Button size="sm" variant="outline" onClick={onReset}>
+                <RotateCcw />
+                Reset
+              </Button>
+            )}
+          </div>
         </CardFooter>
       </Card>
 
-      <ProgressBlock progress={progress} />
+      {otherRunning && state.kind && <OtherJobNotice runningKind={state.kind} />}
+      {isOurs && <ProgressBlock state={state} />}
+
+      {hasCompleted && (
+        <Button variant="secondary" size="sm" onClick={onOpenResults}>
+          <ExternalLink />
+          Open results in new tab
+        </Button>
+      )}
 
       {error && (
         <p className="rounded-md bg-destructive/10 px-2 py-1.5 text-xs text-destructive">
           {error}
         </p>
       )}
+
+      {ourRows.length > 0 && (
+        <div className="flex flex-col gap-1">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+            Last results
+          </div>
+          <div className="overflow-hidden rounded-md border border-border bg-card">
+            {ourRows.slice(-25).map((row, i) => (
+              <div
+                key={`${row.url}-${i}`}
+                className="border-b border-border p-2 text-xs last:border-b-0"
+              >
+                <div className="break-all font-medium">{row.url}</div>
+                {row.error ? (
+                  <div className="mt-1 text-destructive">{row.error}</div>
+                ) : (
+                  <div className="mt-1">
+                    <span className="text-muted-foreground">Title:</span>{" "}
+                    <span className="font-mono">{row.title || "—"}</span>
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
 
-function CompareTitlesPanel() {
+function CompareTitlesPanel({ state }: { state: MetaJobState }) {
   const [qaInput, setQaInput] = useState("");
   const [liveInput, setLiveInput] = useState("");
-  const [running, setRunning] = useState(false);
-  const [progress, setProgress] = useState<FetchProgress | null>(null);
   const [error, setError] = useState("");
+  const initRef = useRef(false);
 
-  async function onSubmit() {
+  useEffect(() => {
+    if (initRef.current) return;
+    if (state.kind === "compare") {
+      if (state.qaUrls.length > 0) setQaInput(state.qaUrls.join("\n"));
+      if (state.liveUrls.length > 0) setLiveInput(state.liveUrls.join("\n"));
+    }
+    initRef.current = true;
+  }, [state.kind, state.qaUrls, state.liveUrls]);
+
+  const isOurs = state.kind === "compare";
+  const otherRunning = state.running && !isOurs;
+  const ourRunning = state.running && isOurs;
+  const ourRows = isOurs ? state.compareRows : [];
+
+  async function onStart() {
     const qaUrls = parseUrls(qaInput);
     const liveUrls = parseUrls(liveInput);
     if (!qaUrls.length || !liveUrls.length) {
@@ -209,93 +326,33 @@ function CompareTitlesPanel() {
       return;
     }
     setError("");
-    setRunning(true);
-    const total = qaUrls.length + liveUrls.length;
-    setProgress({ done: 0, total, failed: 0 });
-
-    let done = 0;
-    let failed = 0;
-    const tick = () => setProgress({ done, total, failed });
-
-    interface Fetched {
-      url: string;
-      title: string;
-      key: string;
-      error: string;
-    }
-
-    async function fetchOne(
-      url: string,
-      cookieOrigin?: string,
-    ): Promise<Fetched> {
-      const r = await sendMessage({ type: "FETCH_HTML", url, cookieOrigin });
-      if (!r.ok) {
-        failed++;
-        return { url, title: "", key: "", error: r.error };
-      }
-      const meta = extractMetaTitle(r.html);
-      const code = extractModelCode(r.html);
-      return {
-        url,
-        title: meta.title ?? "",
-        key: code.modelCode ?? code.modelName ?? "",
-        error: "",
-      };
-    }
-
-    const qaResults: Fetched[] = [];
-    for (const u of qaUrls) {
-      qaResults.push(await fetchOne(u, SAMSUNG_BASE));
-      done++;
-      tick();
-    }
-    const liveResults: Fetched[] = [];
-    for (const u of liveUrls) {
-      liveResults.push(await fetchOne(u));
-      done++;
-      tick();
-    }
-
-    const qaMap = new Map<string, Fetched>();
-    for (const f of qaResults) {
-      const k = f.key.toUpperCase();
-      if (k) qaMap.set(k, f);
-    }
-    const liveMap = new Map<string, Fetched>();
-    for (const f of liveResults) {
-      const k = f.key.toUpperCase();
-      if (k) liveMap.set(k, f);
-    }
-
-    const rows: CompareTitleRow[] = [];
-    const seen = new Set<string>();
-
-    for (const [key, qa] of qaMap) {
-      seen.add(key);
-      const live = liveMap.get(key);
-      rows.push(buildCompareRow(key, qa, live));
-    }
-    for (const [key, live] of liveMap) {
-      if (seen.has(key)) continue;
-      rows.push(buildCompareRow(key, undefined, live));
-    }
-    // Surface URLs whose key extraction failed so users see the error.
-    for (const f of [...qaResults, ...liveResults]) {
-      if (f.key) continue;
-      rows.push({
-        modelKey: "",
-        qaUrl: qaResults.includes(f) ? f.url : "",
-        qaTitle: qaResults.includes(f) ? f.title : "",
-        liveUrl: liveResults.includes(f) ? f.url : "",
-        liveTitle: liveResults.includes(f) ? f.title : "",
-        match: "missing",
-        error: f.error || "Could not extract model code",
-      });
-    }
-
-    await openResults({ kind: "compareTitle", rows });
-    setRunning(false);
+    const r = await sendMetaMessage({
+      type: "META_START_COMPARE",
+      qaUrls,
+      liveUrls,
+    });
+    if (!r.ok) setError(r.error);
   }
+
+  async function onStop() {
+    await sendMetaMessage({ type: "META_STOP" });
+  }
+
+  async function onReset() {
+    await sendMetaMessage({ type: "META_RESET" });
+    setQaInput("");
+    setLiveInput("");
+    setError("");
+  }
+
+  async function onOpenResults() {
+    await openResultsTab({
+      kind: "compareTitle",
+      rows: ourRows,
+    });
+  }
+
+  const hasCompleted = !ourRunning && ourRows.length > 0;
 
   return (
     <div className="flex flex-col gap-3 p-3">
@@ -311,7 +368,7 @@ function CompareTitlesPanel() {
             id="compare-qa"
             value={qaInput}
             onChange={(e) => setQaInput(e.target.value)}
-            disabled={running}
+            disabled={ourRunning}
             placeholder={"https://p6-qa.samsung.com/..."}
             className={TEXTAREA_CLASS}
           />
@@ -330,64 +387,94 @@ function CompareTitlesPanel() {
             id="compare-live"
             value={liveInput}
             onChange={(e) => setLiveInput(e.target.value)}
-            disabled={running}
+            disabled={ourRunning}
             placeholder={"https://www.samsung.com/..."}
             className={TEXTAREA_CLASS}
           />
         </CardContent>
-        <CardFooter className="flex items-center justify-between p-3 pt-0">
+        <CardFooter className="flex items-center justify-between gap-2 p-3 pt-0">
           <span className="text-[11px] text-muted-foreground">
             Pairs are matched by extracted model code
           </span>
-          <Button
-            size="sm"
-            onClick={onSubmit}
-            disabled={running || !qaInput.trim() || !liveInput.trim()}
-          >
-            {running ? <Loader2 className="animate-spin" /> : <Play />}
-            {running ? "Comparing…" : "Compare titles"}
-          </Button>
+          <div className="flex gap-2">
+            {ourRunning ? (
+              <Button size="sm" variant="destructive" onClick={onStop}>
+                <Square />
+                Stop
+              </Button>
+            ) : (
+              <Button
+                size="sm"
+                onClick={onStart}
+                disabled={
+                  otherRunning || !qaInput.trim() || !liveInput.trim()
+                }
+              >
+                <Play />
+                Compare titles
+              </Button>
+            )}
+            {!ourRunning && ourRows.length > 0 && (
+              <Button size="sm" variant="outline" onClick={onReset}>
+                <RotateCcw />
+                Reset
+              </Button>
+            )}
+          </div>
         </CardFooter>
       </Card>
 
-      <ProgressBlock progress={progress} />
+      {otherRunning && state.kind && <OtherJobNotice runningKind={state.kind} />}
+      {isOurs && <ProgressBlock state={state} />}
+
+      {hasCompleted && (
+        <Button variant="secondary" size="sm" onClick={onOpenResults}>
+          <ExternalLink />
+          Open results in new tab
+        </Button>
+      )}
 
       {error && (
         <p className="rounded-md bg-destructive/10 px-2 py-1.5 text-xs text-destructive">
           {error}
         </p>
       )}
+
+      {ourRows.length > 0 && (
+        <div className="flex flex-col gap-1">
+          <div className="text-[11px] font-bold uppercase tracking-wider text-muted-foreground">
+            Last results
+          </div>
+          <div className="overflow-hidden rounded-md border border-border bg-card">
+            {ourRows.slice(0, 25).map((row, i) => (
+              <div
+                key={`${row.modelKey}-${i}`}
+                className="border-b border-border p-2 text-xs last:border-b-0"
+              >
+                <div className="font-mono text-[11px] font-semibold">
+                  {row.modelKey || "(no model)"}
+                </div>
+                {row.error && (
+                  <div className="mt-1 text-destructive">{row.error}</div>
+                )}
+                <div className="mt-1 text-[11px] text-muted-foreground">
+                  Status:{" "}
+                  <span
+                    className={cn(
+                      "font-medium",
+                      row.match === "match" && "text-emerald-600",
+                      row.match === "diff" && "text-amber-700",
+                      row.match === "missing" && "text-destructive",
+                    )}
+                  >
+                    {row.match}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
     </div>
   );
-}
-
-function buildCompareRow(
-  key: string,
-  qa: { url: string; title: string; error: string } | undefined,
-  live: { url: string; title: string; error: string } | undefined,
-): CompareTitleRow {
-  const errors = [qa?.error, live?.error].filter(Boolean).join(" | ");
-  let match: CompareTitleRow["match"];
-  if (!qa || !live) {
-    match = "missing";
-  } else if (qa.title && live.title && qa.title === live.title) {
-    match = "match";
-  } else {
-    match = "diff";
-  }
-  return {
-    modelKey: key,
-    qaUrl: qa?.url ?? "",
-    qaTitle: qa?.title ?? "",
-    liveUrl: live?.url ?? "",
-    liveTitle: live?.title ?? "",
-    match,
-    error: errors,
-  };
-}
-
-async function openResults(envelope: ResultEnvelope) {
-  if (!isExtensionContext()) return;
-  await chrome.storage.session.set({ [RESULTS_STORAGE_KEY]: envelope });
-  await chrome.tabs.create({ url: chrome.runtime.getURL("results.html") });
 }

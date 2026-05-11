@@ -9,7 +9,9 @@ import {
   RESULTS_STORAGE_KEY,
   type CompareTitleRow,
   type MetaTitleRow,
+  type ModelLookupResultRow,
   type ResultEnvelope,
+  type WorkflowResultRow,
 } from "@/types/meta-title";
 
 interface Column<Row> {
@@ -184,6 +186,194 @@ const META_COLUMNS: Column<MetaTitleRow>[] = [
   },
 ];
 
+// ---------- Model Lookup columns ----------
+const MODEL_COLUMNS: Column<ModelLookupResultRow>[] = [
+  {
+    id: "url",
+    label: "URL",
+    text: (r) => r.url,
+    jira: (r) => jiraLink(r.url),
+    html: (r) => htmlLink(r.url),
+    cell: (r) => externalLink(r.url),
+  },
+  {
+    id: "modelCode",
+    label: "Model Code",
+    text: (r) => r.modelCode || (r.error ? "" : "Not found"),
+    jira: (r) => r.modelCode || (r.error ? "" : "Not found"),
+    html: (r) => escapeHtml(r.modelCode || (r.error ? "" : "Not found")),
+    cell: (r) =>
+      r.modelCode ? (
+        <span className="font-mono font-semibold">{r.modelCode}</span>
+      ) : (
+        <span className="text-muted-foreground">—</span>
+      ),
+  },
+  {
+    id: "modelName",
+    label: "Model Name",
+    text: (r) => r.modelName,
+    jira: (r) => r.modelName,
+    html: (r) => escapeHtml(r.modelName),
+    cell: (r) =>
+      r.modelName ? (
+        <span className="font-mono">{r.modelName}</span>
+      ) : (
+        <span className="text-muted-foreground">—</span>
+      ),
+  },
+  {
+    id: "source",
+    label: "Source",
+    text: (r) => r.source,
+    jira: (r) => r.source,
+    html: (r) => escapeHtml(r.source),
+    cell: (r) => (
+      <span className="text-[11px] text-muted-foreground">{r.source}</span>
+    ),
+  },
+  {
+    id: "note",
+    label: "Note",
+    text: (r) => r.error,
+    jira: (r) => r.error,
+    html: (r) =>
+      r.error ? `<span style="color:#dc2626">${escapeHtml(r.error)}</span>` : "",
+    cell: (r) =>
+      r.error ? <span className="text-destructive">{r.error}</span> : "",
+  },
+];
+
+// ---------- Workflow columns ----------
+function workflowStatusBadge(status: string): ReactNode {
+  if (!status) return <span className="text-muted-foreground">—</span>;
+  const upper = status.toUpperCase();
+  let cls = "bg-muted text-muted-foreground";
+  if (upper === "RUNNING") cls = "bg-blue-100 text-blue-700";
+  else if (upper === "SUSPENDED") cls = "bg-amber-100 text-amber-800";
+  else if (upper === "COMPLETED") cls = "bg-emerald-100 text-emerald-700";
+  else if (upper === "ABORTED") cls = "bg-red-100 text-red-700";
+  else if (upper.startsWith("NO ACTIVE"))
+    cls = "bg-slate-100 text-slate-600";
+  return (
+    <span
+      className={cn(
+        "inline-block rounded-full px-1.5 py-0.5 text-[10px] font-bold uppercase",
+        cls,
+      )}
+    >
+      {status}
+    </span>
+  );
+}
+
+const WORKFLOW_COLUMNS: Column<WorkflowResultRow>[] = [
+  {
+    id: "model",
+    label: "Model",
+    text: (r) => r.modelKeyword,
+    jira: (r) => r.modelKeyword,
+    html: (r) => escapeHtml(r.modelKeyword),
+    cell: (r) => <span className="font-mono">{r.modelKeyword}</span>,
+  },
+  {
+    id: "modelCode",
+    label: "Found Code",
+    text: (r) => r.modelCode,
+    jira: (r) => r.modelCode,
+    html: (r) => escapeHtml(r.modelCode),
+    cell: (r) =>
+      r.modelCode ? (
+        <span className="font-mono text-[11px]">{r.modelCode}</span>
+      ) : (
+        <span className="text-muted-foreground">—</span>
+      ),
+  },
+  {
+    id: "marketingName",
+    label: "Family",
+    text: (r) => r.marketingName,
+    jira: (r) => r.marketingName,
+    html: (r) => escapeHtml(r.marketingName),
+    cell: (r) =>
+      r.marketingName ? (
+        r.marketingName
+      ) : (
+        <span className="text-muted-foreground">—</span>
+      ),
+  },
+  {
+    id: "pageUrl",
+    label: "Page URL",
+    text: (r) => r.pageUrl || (r.error ? "" : "Not found"),
+    jira: (r) => r.pageUrl || (r.error ? "" : "Not found"),
+    html: (r) => escapeHtml(r.pageUrl || (r.error ? "" : "Not found")),
+    cell: (r) =>
+      r.pageUrl ? (
+        <span className="font-mono text-[11px]">{r.pageUrl}</span>
+      ) : (
+        <span className="text-muted-foreground">—</span>
+      ),
+  },
+  {
+    id: "title",
+    label: "Workflow Title",
+    text: (r) => r.workflowTitle,
+    jira: (r) => r.workflowTitle,
+    html: (r) => escapeHtml(r.workflowTitle),
+    cell: (r) =>
+      r.workflowTitle ? (
+        r.workflowTitle
+      ) : (
+        <span className="text-muted-foreground">—</span>
+      ),
+  },
+  {
+    id: "status",
+    label: "Status",
+    text: (r) => r.status,
+    jira: (r) => r.status,
+    html: (r) => escapeHtml(r.status),
+    cell: (r) => workflowStatusBadge(r.status),
+  },
+  {
+    id: "startTime",
+    label: "Start Time",
+    text: (r) => r.startTime,
+    jira: (r) => r.startTime,
+    html: (r) => escapeHtml(r.startTime),
+    cell: (r) =>
+      r.startTime ? (
+        <span className="text-[11px]">{r.startTime}</span>
+      ) : (
+        <span className="text-muted-foreground">—</span>
+      ),
+  },
+  {
+    id: "requestTitle",
+    label: "Request Title",
+    text: (r) => r.requestTitle,
+    jira: (r) => r.requestTitle,
+    html: (r) => escapeHtml(r.requestTitle),
+    cell: (r) =>
+      r.requestTitle ? (
+        <span className="text-[11px]">{r.requestTitle}</span>
+      ) : (
+        <span className="text-muted-foreground">—</span>
+      ),
+  },
+  {
+    id: "note",
+    label: "Note",
+    text: (r) => r.error,
+    jira: (r) => r.error,
+    html: (r) =>
+      r.error ? `<span style="color:#dc2626">${escapeHtml(r.error)}</span>` : "",
+    cell: (r) =>
+      r.error ? <span className="text-destructive">{r.error}</span> : "",
+  },
+];
+
 // ---------- Compare Title columns ----------
 function matchBadge(m: CompareTitleRow["match"]): ReactNode {
   if (m === "match")
@@ -315,6 +505,36 @@ export function Results() {
           rows={envelope.rows}
           columns={META_COLUMNS}
           emptyMessage="No URLs were processed."
+          jsonFilename={`meta-title-${envelope.flavor}`}
+        />
+      </div>
+    );
+  }
+  if (envelope.kind === "modelLookup") {
+    return (
+      <div className="text-sm">
+        <h1 className="mb-4 text-lg font-semibold">Model Lookup — Results</h1>
+        <ResultsTable
+          rows={envelope.rows}
+          columns={MODEL_COLUMNS}
+          emptyMessage="No URLs were processed."
+          jsonFilename="model-lookup"
+        />
+      </div>
+    );
+  }
+  if (envelope.kind === "workflow") {
+    return (
+      <div className="text-sm">
+        <h1 className="mb-4 text-lg font-semibold">
+          Workflow Information — {envelope.siteCode.toUpperCase()} /{" "}
+          {envelope.pimType.toUpperCase()}
+        </h1>
+        <ResultsTable
+          rows={envelope.rows}
+          columns={WORKFLOW_COLUMNS}
+          emptyMessage="No models were processed."
+          jsonFilename={`workflow-${envelope.siteCode}-${envelope.pimType}`}
         />
       </div>
     );
@@ -329,6 +549,7 @@ export function Results() {
         rows={envelope.rows}
         columns={COMPARE_COLUMNS}
         emptyMessage="No URL pairs were compared."
+        jsonFilename="meta-title-compare"
       />
     </div>
   );
@@ -369,6 +590,7 @@ function QaResultsView({
           rows={rows}
           columns={QA_COLUMNS}
           emptyMessage="No results found."
+          jsonFilename="qa-results"
         />
       ),
     },
@@ -385,6 +607,7 @@ function QaResultsView({
               ? ` — ${rows.length - deduped.length} duplicate(s) removed`
               : ""
           }
+          jsonFilename="qa-results-deduped"
         />
       ),
     },
@@ -403,17 +626,20 @@ function ResultsTable<Row>({
   columns,
   emptyMessage,
   countSuffix = "",
+  jsonFilename = "results",
 }: {
   rows: Row[];
   columns: Column<Row>[];
   emptyMessage: string;
   countSuffix?: string;
+  jsonFilename?: string;
 }) {
   const [selected, setSelected] = useState<Set<string>>(
     () => new Set(columns.length > 0 ? [columns[0].id] : []),
   );
   const [excelCopied, setExcelCopied] = useState(false);
   const [jiraCopied, setJiraCopied] = useState(false);
+  const [jsonDownloaded, setJsonDownloaded] = useState(false);
 
   const activeColumns = columns.filter((c) => selected.has(c.id));
 
@@ -485,6 +711,23 @@ function ResultsTable<Row>({
       .then(() => flash(setJiraCopied));
   }
 
+  function downloadJson() {
+    if (rows.length === 0) return;
+    const blob = new Blob([JSON.stringify(rows, null, 2)], {
+      type: "application/json",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    const stamp = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
+    a.download = `${jsonFilename}-${stamp}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    flash(setJsonDownloaded);
+  }
+
   function rowBg(row: Row): string | undefined {
     for (const c of columns) {
       const bg = c.rowBg?.(row);
@@ -512,6 +755,14 @@ function ResultsTable<Row>({
           )}
         >
           {jiraCopied ? "Copied!" : "Copy for Jira"}
+        </Button>
+        <Button
+          variant="outline"
+          onClick={downloadJson}
+          disabled={rows.length === 0}
+          className={cn(jsonDownloaded && "border-green-600 text-green-700")}
+        >
+          {jsonDownloaded ? "Downloaded!" : "Download JSON"}
         </Button>
         <span className="text-xs text-muted-foreground">
           {rows.length} item(s){countSuffix} — click a column to include it in

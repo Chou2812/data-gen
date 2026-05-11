@@ -36,6 +36,11 @@ export interface PimListItem {
   familyId?: string;
   iaCode?: string;
   packageFlag?: string;
+  modelCode?: string;
+  pageUrl?: string;
+  marketingName?: string;
+  requestTitle?: string;
+  lastWorkValue?: string;
 }
 
 export interface PimListResponse {

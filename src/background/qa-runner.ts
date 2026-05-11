@@ -2,6 +2,7 @@ import type { QaResponse } from "@/lib/qa-messages";
 import { fetchEntryInfo, randBetween } from "@/lib/qa-api";
 import { dupKey, getDuplicateColorMap } from "@/lib/qa-utils";
 import { loadQaState, saveQaState, type QaState } from "@/lib/qa-state";
+import { activeSleep } from "@/lib/sw-keepalive";
 import { RESULTS_STORAGE_KEY } from "@/types/meta-title";
 import type { PimType, QaEntry, QaResultRow } from "@/types/qa";
 
@@ -53,26 +54,6 @@ async function commitState(next: QaState) {
     .catch(() => {
       // No listeners (popup closed) — fine, state is persisted.
     });
-}
-
-// Keep the MV3 service worker alive across long pauses by periodically
-// touching a chrome.* API (raw setTimeout doesn't extend SW lifetime).
-async function activeSleep(ms: number) {
-  const end = Date.now() + ms;
-  while (true) {
-    const remaining = end - Date.now();
-    if (remaining <= 0) return;
-    await new Promise<void>((r) =>
-      setTimeout(r, Math.min(remaining, 20000)),
-    );
-    if (Date.now() < end) {
-      try {
-        await chrome.runtime.getPlatformInfo();
-      } catch {
-        // best-effort keepalive
-      }
-    }
-  }
 }
 
 export async function handleGetState(): Promise<QaResponse> {
