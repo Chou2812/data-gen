@@ -22,7 +22,7 @@ export function Tabs({ items, value, onChange, className }: TabsProps) {
     <div className={cn("flex flex-col", className)}>
       <div
         role="tablist"
-        className="flex border-b border-border overflow-x-auto"
+        className="flex gap-1 overflow-x-auto border-b border-border bg-gradient-to-b from-brand-purple-soft/40 to-transparent px-1.5 pt-1.5"
       >
         {items.map((it) => {
           const active = it.id === current?.id;
@@ -35,14 +35,17 @@ export function Tabs({ items, value, onChange, className }: TabsProps) {
               aria-selected={active}
               onClick={() => onChange(it.id)}
               className={cn(
-                "flex-1 whitespace-nowrap px-3 py-2 text-xs font-medium border-b-2 transition-colors",
+                "relative flex-1 whitespace-nowrap rounded-t-md px-3 py-1.5 text-xs font-medium transition-all",
                 "disabled:cursor-not-allowed disabled:opacity-40",
                 active
-                  ? "border-primary text-foreground"
-                  : "border-transparent text-muted-foreground hover:text-foreground",
+                  ? "bg-card text-foreground shadow-soft"
+                  : "text-muted-foreground hover:bg-card/60 hover:text-foreground",
               )}
             >
               {it.label}
+              {active && (
+                <span className="absolute inset-x-3 -bottom-px h-0.5 rounded-full bg-primary" />
+              )}
             </button>
           );
         })}

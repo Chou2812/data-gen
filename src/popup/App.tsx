@@ -19,10 +19,26 @@ const TABS: TabItem[] = [
 
 export default function App() {
   const [active, setActive] = useState(TABS[0].id);
+  const iconUrl =
+    typeof chrome !== "undefined" && chrome.runtime?.getURL
+      ? chrome.runtime.getURL("icons/icon.png")
+      : "/icons/icon.png";
   return (
     <div className="flex flex-col">
-      <header className="px-3 pt-3">
-        <h1 className="text-sm font-semibold">Data Gen</h1>
+      <header className="flex items-center gap-2.5 border-b border-border bg-gradient-to-br from-brand-purple-soft via-background to-brand-cream/50 px-3.5 py-3">
+        <img
+          src={iconUrl}
+          alt=""
+          className="size-7 rounded-md shadow-soft"
+        />
+        <div className="flex flex-col leading-tight">
+          <h1 className="text-sm font-semibold tracking-tight text-foreground">
+            Data Gen
+          </h1>
+          <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+            PIM toolkit
+          </span>
+        </div>
       </header>
       <Tabs items={TABS} value={active} onChange={setActive} />
     </div>

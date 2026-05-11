@@ -2,50 +2,87 @@
 @tailwind components;
 @tailwind utilities;
 
+/*
+ * Brand palette inspired by the app icon:
+ *   - Lavender / soft purple   → primary surfaces & accents
+ *   - Warm cream / off-white   → page background
+ *   - Deep teal-green          → text & borders
+ *   - Coral red                → destructive
+ *   - Soft mint                → success / secondary accent
+ */
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 0 0% 3.9%;
+    --background: 36 50% 97%;
+    --foreground: 185 38% 18%;
+
     --card: 0 0% 100%;
-    --card-foreground: 0 0% 3.9%;
+    --card-foreground: 185 38% 18%;
+
     --popover: 0 0% 100%;
-    --popover-foreground: 0 0% 3.9%;
-    --primary: 0 0% 9%;
-    --primary-foreground: 0 0% 98%;
-    --secondary: 0 0% 96.1%;
-    --secondary-foreground: 0 0% 9%;
-    --muted: 0 0% 96.1%;
-    --muted-foreground: 0 0% 45.1%;
-    --accent: 0 0% 96.1%;
-    --accent-foreground: 0 0% 9%;
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 0 0% 89.8%;
-    --input: 0 0% 89.8%;
-    --ring: 0 0% 3.9%;
-    --radius: 0.5rem;
+    --popover-foreground: 185 38% 18%;
+
+    --primary: 240 55% 70%;
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 240 60% 95%;
+    --secondary-foreground: 240 35% 30%;
+
+    --muted: 36 35% 94%;
+    --muted-foreground: 185 15% 40%;
+
+    --accent: 168 45% 90%;
+    --accent-foreground: 168 45% 22%;
+
+    --destructive: 5 73% 60%;
+    --destructive-foreground: 0 0% 100%;
+
+    --success: 168 45% 50%;
+    --success-foreground: 0 0% 100%;
+
+    --border: 240 30% 88%;
+    --input: 240 30% 88%;
+    --ring: 240 55% 70%;
+    --radius: 0.625rem;
+
+    --brand-purple: 240 55% 70%;
+    --brand-purple-soft: 240 60% 92%;
+    --brand-cream: 36 60% 92%;
+    --brand-teal: 168 45% 50%;
+    --brand-teal-soft: 168 45% 88%;
+    --brand-coral: 5 73% 60%;
   }
 
   .dark {
-    --background: 0 0% 3.9%;
-    --foreground: 0 0% 98%;
-    --card: 0 0% 3.9%;
-    --card-foreground: 0 0% 98%;
-    --popover: 0 0% 3.9%;
-    --popover-foreground: 0 0% 98%;
-    --primary: 0 0% 98%;
-    --primary-foreground: 0 0% 9%;
-    --secondary: 0 0% 14.9%;
-    --secondary-foreground: 0 0% 98%;
-    --muted: 0 0% 14.9%;
-    --muted-foreground: 0 0% 63.9%;
-    --accent: 0 0% 14.9%;
-    --accent-foreground: 0 0% 98%;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 0 0% 14.9%;
-    --input: 0 0% 14.9%;
-    --ring: 0 0% 83.1%;
+    --background: 185 30% 10%;
+    --foreground: 36 40% 94%;
+
+    --card: 185 28% 13%;
+    --card-foreground: 36 40% 94%;
+
+    --popover: 185 28% 13%;
+    --popover-foreground: 36 40% 94%;
+
+    --primary: 240 55% 70%;
+    --primary-foreground: 0 0% 100%;
+
+    --secondary: 185 22% 20%;
+    --secondary-foreground: 36 40% 94%;
+
+    --muted: 185 22% 18%;
+    --muted-foreground: 36 20% 70%;
+
+    --accent: 168 30% 22%;
+    --accent-foreground: 168 45% 88%;
+
+    --destructive: 5 73% 60%;
+    --destructive-foreground: 0 0% 100%;
+
+    --success: 168 45% 50%;
+    --success-foreground: 0 0% 100%;
+
+    --border: 185 22% 22%;
+    --input: 185 22% 22%;
+    --ring: 240 55% 70%;
   }
 }
 
@@ -62,6 +99,14 @@
 
   body {
     margin: 0;
+    font-family:
+      "Inter",
+      system-ui,
+      -apple-system,
+      Segoe UI,
+      Roboto,
+      sans-serif;
+    -webkit-font-smoothing: antialiased;
   }
 
   body.popup-body {
@@ -71,5 +116,11 @@
 
   body.results-body {
     padding: 24px;
+    background: linear-gradient(
+      180deg,
+      hsl(var(--brand-cream) / 0.55) 0%,
+      hsl(var(--background)) 320px
+    );
+    background-attachment: fixed;
   }
 }

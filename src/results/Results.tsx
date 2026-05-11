@@ -40,7 +40,7 @@ function externalLink(url: string): ReactNode {
       href={url}
       target="_blank"
       rel="noreferrer"
-      className="text-[#1428A0] hover:underline"
+      className="text-primary hover:underline"
     >
       {url}
     </a>
@@ -498,9 +498,11 @@ export function Results() {
     const flavorLabel = envelope.flavor === "qa" ? "QA" : "Live";
     return (
       <div className="text-sm">
-        <h1 className="mb-4 text-lg font-semibold">
-          Meta Title — {flavorLabel}
-        </h1>
+        <PageHeader
+          eyebrow="Meta title"
+          title={`Meta Title — ${flavorLabel}`}
+          subtitle={`${envelope.rows.length} URL(s) processed`}
+        />
         <ResultsTable
           rows={envelope.rows}
           columns={META_COLUMNS}
@@ -513,7 +515,11 @@ export function Results() {
   if (envelope.kind === "modelLookup") {
     return (
       <div className="text-sm">
-        <h1 className="mb-4 text-lg font-semibold">Model Lookup — Results</h1>
+        <PageHeader
+          eyebrow="Model lookup"
+          title="Model Lookup — Results"
+          subtitle={`${envelope.rows.length} URL(s) processed`}
+        />
         <ResultsTable
           rows={envelope.rows}
           columns={MODEL_COLUMNS}
@@ -526,10 +532,11 @@ export function Results() {
   if (envelope.kind === "workflow") {
     return (
       <div className="text-sm">
-        <h1 className="mb-4 text-lg font-semibold">
-          Workflow Information — {envelope.siteCode.toUpperCase()} /{" "}
-          {envelope.pimType.toUpperCase()}
-        </h1>
+        <PageHeader
+          eyebrow="Workflow information"
+          title="Workflow Status"
+          subtitle={`${envelope.siteCode.toUpperCase()} · ${envelope.pimType.toUpperCase()} · ${envelope.rows.length} model(s)`}
+        />
         <ResultsTable
           rows={envelope.rows}
           columns={WORKFLOW_COLUMNS}
@@ -542,15 +549,46 @@ export function Results() {
   // compareTitle
   return (
     <div className="text-sm">
-      <h1 className="mb-4 text-lg font-semibold">
-        Meta Title — Compare QA vs Live
-      </h1>
+      <PageHeader
+        eyebrow="Meta title"
+        title="Compare QA vs Live"
+        subtitle={`${envelope.rows.length} pair(s) compared`}
+      />
       <ResultsTable
         rows={envelope.rows}
         columns={COMPARE_COLUMNS}
         emptyMessage="No URL pairs were compared."
         jsonFilename="meta-title-compare"
       />
+    </div>
+  );
+}
+
+function PageHeader({
+  eyebrow,
+  title,
+  subtitle,
+}: {
+  eyebrow: string;
+  title: string;
+  subtitle?: string;
+}) {
+  const iconUrl =
+    typeof chrome !== "undefined" && chrome.runtime?.getURL
+      ? chrome.runtime.getURL("icons/icon.png")
+      : "/icons/icon.png";
+  return (
+    <div className="mb-5 flex items-center gap-3 rounded-xl border border-border bg-gradient-to-br from-brand-purple-soft via-card to-brand-cream/50 px-4 py-3 shadow-soft">
+      <img src={iconUrl} alt="" className="size-9 rounded-md shadow-soft" />
+      <div className="flex flex-col leading-tight">
+        <span className="text-[10px] font-semibold uppercase tracking-wider text-primary">
+          {eyebrow}
+        </span>
+        <h1 className="text-lg font-semibold tracking-tight">{title}</h1>
+        {subtitle && (
+          <span className="text-[11px] text-muted-foreground">{subtitle}</span>
+        )}
+      </div>
     </div>
   );
 }
@@ -615,7 +653,11 @@ function QaResultsView({
 
   return (
     <div className="text-sm">
-      <h1 className="mb-4 text-lg font-semibold">QA Generation — Results</h1>
+      <PageHeader
+        eyebrow="QA generation"
+        title="QA Generation — Results"
+        subtitle={`${rows.length} item(s) · ${rows.length - deduped.length} duplicate(s)`}
+      />
       <Tabs items={tabs} value={active} onChange={setActive} />
     </div>
   );
@@ -790,7 +832,7 @@ function ResultsTable<Row>({
                     className={cn(
                       "cursor-pointer select-none whitespace-nowrap border border-border px-2.5 py-1.5 text-left transition-colors",
                       isOn
-                        ? "bg-[#1428A0] text-white"
+                        ? "bg-primary text-primary-foreground"
                         : "bg-muted text-muted-foreground hover:bg-muted/70",
                     )}
                   >
@@ -821,7 +863,7 @@ function ResultsTable<Row>({
                         key={c.id}
                         className={cn(
                           "break-all border border-border px-2.5 py-1.5 align-top",
-                          isOn && !bg && "bg-[#1428A0]/5",
+                          isOn && !bg && "bg-primary/5",
                         )}
                         style={cellStyle}
                       >
