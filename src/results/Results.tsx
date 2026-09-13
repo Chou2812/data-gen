@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Tabs, type TabItem } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
+import type { JiraRow } from "@/lib/jira";
 import type { QaResultRow } from "@/types/qa";
 import {
   RESULTS_STORAGE_KEY,
@@ -241,6 +242,95 @@ const MODEL_COLUMNS: Column<ModelLookupResultRow>[] = [
       r.error ? `<span style="color:#dc2626">${escapeHtml(r.error)}</span>` : "",
     cell: (r) =>
       r.error ? <span className="text-destructive">{r.error}</span> : "",
+  },
+];
+
+// ---------- Jira columns ----------
+const JIRA_COLUMNS: Column<JiraRow>[] = [
+  {
+    id: "relationship",
+    label: "Issue Link",
+    text: (r) => r.relationship,
+    jira: (r) => r.relationship,
+    html: (r) => escapeHtml(r.relationship),
+    cell: (r) => r.relationship,
+  },
+  {
+    id: "key",
+    label: "Jira ID",
+    text: (r) => r.key,
+    jira: (r) => `[${r.key}|${r.issueUrl}]`,
+    html: (r) => `<a href="${escapeHtml(r.issueUrl)}">${escapeHtml(r.key)}</a>`,
+    cell: (r) => (
+      <a
+        href={r.issueUrl}
+        target="_blank"
+        rel="noreferrer"
+        className="font-mono font-semibold text-primary hover:underline"
+      >
+        {r.key}
+      </a>
+    ),
+  },
+  {
+    id: "title",
+    label: "Jira Title",
+    text: (r) => r.title,
+    jira: (r) => r.title,
+    html: (r) => escapeHtml(r.title),
+    cell: (r) => r.title,
+  },
+  {
+    id: "result",
+    label: "Result",
+    text: (r) => r.url || "Not found",
+    jira: (r) => jiraLink(r.url),
+    html: (r) => htmlLink(r.url),
+    cell: (r) => externalLink(r.url),
+  },
+  {
+    id: "commentUrls",
+    label: "Comment URL",
+    text: (r) => r.urls.join("\n") || "Not found",
+    jira: (r) => r.urls.map(jiraLink).join("\n") || "Not found",
+    html: (r) => r.urls.map(htmlLink).join("<br>") || "Not found",
+    cell: (r) =>
+      r.urls.length ? (
+        <div className="space-y-1">
+          {r.urls.map((url) => (
+            <div key={url}>{externalLink(url)}</div>
+          ))}
+        </div>
+      ) : (
+        <span className="text-muted-foreground">Not found</span>
+      ),
+  },
+  {
+    id: "commentDate",
+    label: "Comment Date",
+    text: (r) => r.commentDate,
+    jira: (r) => r.commentDate,
+    html: (r) => escapeHtml(r.commentDate),
+    cell: (r) =>
+      r.commentDate || <span className="text-muted-foreground">—</span>,
+  },
+  {
+    id: "note",
+    label: "Status",
+    text: (r) =>
+      r.error || (r.url ? "OK" : "No URL from SAMSUNGDOTCOM"),
+    jira: (r) =>
+      r.error || (r.url ? "OK" : "No URL from SAMSUNGDOTCOM"),
+    html: (r) =>
+      escapeHtml(r.error || (r.url ? "OK" : "No URL from SAMSUNGDOTCOM")),
+    cell: (r) =>
+      r.error ? (
+        <span className="text-destructive">{r.error}</span>
+      ) : (
+        <span className={r.url ? "text-emerald-700" : "text-muted-foreground"}>
+          {r.url ? "OK" : "No URL from SAMSUNGDOTCOM"}
+        </span>
+      ),
   },
 ];
 
@@ -525,6 +615,23 @@ export function Results() {
           columns={MODEL_COLUMNS}
           emptyMessage="No URLs were processed."
           jsonFilename="model-lookup"
+        />
+      </div>
+    );
+  }
+  if (envelope.kind === "jira") {
+    return (
+      <div className="text-sm">
+        <PageHeader
+          eyebrow="Jira"
+          title={`${envelope.issueKey} — Issue Links`}
+          subtitle={`${envelope.rows.length} linked issue(s) processed`}
+        />
+        <ResultsTable
+          rows={envelope.rows}
+          columns={JIRA_COLUMNS}
+          emptyMessage="No Jira issues were processed."
+          jsonFilename={`jira-${envelope.issueKey}`}
         />
       </div>
     );

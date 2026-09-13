@@ -34,6 +34,7 @@ export default defineManifest({
   host_permissions: [
     "https://p6-ap-author.samsung.com/*",
     "https://*.samsung.com/*",
+    "https://jira.secext.samsung.net/*",
   ],
   web_accessible_resources: [
     {

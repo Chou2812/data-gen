@@ -40,6 +40,11 @@ export interface WorkflowResultRow {
 
 export type ResultEnvelope =
   | { kind: "qa"; rows: import("./qa").QaResultRow[] }
+  | {
+      kind: "jira";
+      issueKey: string;
+      rows: import("../lib/jira").JiraRow[];
+    }
   | { kind: "metaTitle"; flavor: MetaTitleKind; rows: MetaTitleRow[] }
   | { kind: "compareTitle"; rows: CompareTitleRow[] }
   | { kind: "modelLookup"; rows: ModelLookupResultRow[] }

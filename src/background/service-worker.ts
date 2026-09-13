@@ -1,9 +1,16 @@
 import type { DataEntry } from "@/types";
 import type { RuntimeMessage } from "@/lib/messages";
+import type { JiraMessage } from "@/lib/jira-messages";
 import type { MetaMessage } from "@/lib/meta-messages";
 import type { ModelMessage } from "@/lib/model-messages";
 import type { QaMessage } from "@/lib/qa-messages";
 import type { WorkflowMessage } from "@/lib/workflow-messages";
+import {
+  handleGetState as handleJiraGetState,
+  handleReset as handleJiraReset,
+  handleStart as handleJiraStart,
+  handleStop as handleJiraStop,
+} from "./jira-runner";
 import {
   addEntry,
   clearEntries,
@@ -107,6 +114,7 @@ async function fetchHtml(
 
 type AnyMessage =
   | RuntimeMessage
+  | JiraMessage
   | QaMessage
   | MetaMessage
   | ModelMessage
@@ -155,6 +163,18 @@ chrome.runtime.onMessage.addListener(
             sendResponse(await fetchHtml(message.url, message.cookieOrigin));
             return;
           }
+          case "JIRA_GET_STATE":
+            sendResponse(await handleJiraGetState());
+            return;
+          case "JIRA_START":
+            sendResponse(await handleJiraStart({ ticket: message.ticket }));
+            return;
+          case "JIRA_STOP":
+            sendResponse(await handleJiraStop());
+            return;
+          case "JIRA_RESET":
+            sendResponse(await handleJiraReset());
+            return;
           case "QA_GET_STATE":
             sendResponse(await handleGetState());
             return;

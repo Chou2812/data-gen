@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { JiraTab } from "@/popup/tabs/JiraTab";
 
 import { Tabs, type TabItem } from "@/components/ui/tabs";
 import { MetaTitleTab } from "@/popup/tabs/MetaTitleTab";
@@ -15,6 +16,7 @@ const TABS: TabItem[] = [
     label: "Workflow Info",
     content: <WorkflowInformationTab />,
   },
+  { id: "jira", label: "JIRA", content: <JiraTab /> },
 ];
 
 export default function App() {
@@ -41,6 +43,16 @@ export default function App() {
         </div>
       </header>
       <Tabs items={TABS} value={active} onChange={setActive} />
+      <Signature />
     </div>
+  );
+}
+
+function Signature() {
+  return (
+    <footer className="mt-2 border-t border-border bg-gradient-to-b from-transparent to-brand-purple-soft/40 px-3 py-2 text-center text-[10px] text-muted-foreground">
+      Made by{" "}
+      <span className="font-semibold text-foreground">Minh Chau Pham</span>
+    </footer>
   );
 }
