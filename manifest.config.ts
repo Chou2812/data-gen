@@ -24,6 +24,7 @@ export default defineManifest({
     type: "module",
   },
   permissions: [
+    "clipboardWrite",
     "storage",
     "downloads",
     "unlimitedStorage",
@@ -36,10 +37,16 @@ export default defineManifest({
     "https://*.samsung.com/*",
     "https://jira.secext.samsung.net/*",
   ],
+  content_scripts: [
+    {
+      matches: ["http://localhost/results", "http://localhost/results/"],
+      js: ["src/results/localhost.ts"],
+    },
+  ],
   web_accessible_resources: [
     {
       resources: ["results.html"],
-      matches: ["<all_urls>"],
+      matches: ["http://localhost/*"],
     },
   ],
 });

@@ -30,8 +30,8 @@ globalThis.fetch = async (url, options) => {
   assert.equal(options.headers.Cookie, undefined);
   assert.equal(options.headers.cookie, undefined);
   if (url.includes('/issue/ROOT-1?')) return Response.json({ key: 'ROOT-1', fields: { summary: 'Root', issuelinks: [
-    { type: { inward: 'blocked by' }, inwardIssue: { key: 'LINK-2', fields: { summary: 'Linked' } } },
-    { type: { outward: 'blocks' }, outwardIssue: { key: 'LINK-3', fields: { summary: 'Restricted' } } },
+    { type: { inward: 'blocked by' }, inwardIssue: { key: 'LINK-2', fields: { summary: 'Linked', issuetype: { name: 'PDP Task' }, status: { name: 'PRODUCTION QA' } } } },
+    { type: { outward: 'blocks' }, outwardIssue: { key: 'LINK-3', fields: { summary: 'Restricted', issuetype: { name: 'PDP Task' }, status: { name: 'PRODUCTION' } } } },
   ] } });
   if (url.includes('LINK-3/comment')) return new Response('', { status: 403 });
   if (url.includes('LINK-2/comment')) {
@@ -97,3 +97,31 @@ for (const status of [401, 403, 498]) {
   assert.equal(attempts, 1, 'Authentication errors must never trigger a cookie retry');
 }
 console.log('Jira session checks passed: cookies included, no Authorization header, no authentication retries.');
+
+const allowedStatuses = ['PRODUCTION QA', 'PRODUCTION', 'FINAL QA', 'READY FOR LIVE', 'KNOX APPROVAL'];
+const filteredCalls = [];
+globalThis.fetch = async (url) => {
+  filteredCalls.push(url);
+  if (url.includes('/issue/ROOT-1?')) return Response.json({ key: 'ROOT-1', fields: { issuelinks: [
+    ...allowedStatuses.map((name, index) => ({
+      type: { outward: 'blocks' },
+      outwardIssue: { key: `PASS-${index}`, fields: { summary: name, issuetype: { name: 'PDP Task' }, status: { name } } },
+    })),
+    { type: { inward: 'blocked by' }, inwardIssue: { key: 'SKIP-1', fields: { summary: 'Wrong type', issuetype: { name: 'Task' }, status: { name: 'PRODUCTION' } } } },
+    { type: { outward: 'blocks' }, outwardIssue: { key: 'SKIP-2', fields: { summary: 'Wrong status', issuetype: { name: 'PDP Task' }, status: { name: 'IN PROGRESS' } } } },
+    { type: { outward: 'blocks' }, outwardIssue: { key: 'FETCH-1', fields: { summary: 'Missing metadata' } } },
+  ] } });
+  if (url.includes('/issue/FETCH-1?')) return Response.json({ key: 'FETCH-1', fields: {
+    summary: 'Resolved metadata', issuetype: { name: 'PDP Task' }, status: { name: 'FINAL QA' },
+  } });
+  assert.ok(!url.includes('SKIP-'), 'Excluded issues must not load comments');
+  return Response.json({ startAt: 0, total: 0, comments: [] });
+};
+const filteredRows = await lookupJira('https://jira.example.com', 'ROOT-1', new AbortController().signal, () => {});
+assert.deepEqual(filteredRows.map(row => row.key), [...allowedStatuses.map((_, index) => `PASS-${index}`), 'FETCH-1']);
+assert.ok(filteredCalls.some(url => url.includes('FETCH-1?fields=summary,issuetype,status')));
+globalThis.fetch = async () => Response.json({ key: 'ROOT-1', fields: { issuelinks: [
+  { type: { outward: 'blocks' }, outwardIssue: { key: 'SKIP-1', fields: { issuetype: { name: 'Bug' }, status: { name: 'FINAL QA' } } } },
+] } });
+assert.deepEqual(await lookupJira('https://jira.example.com', 'ROOT-1', new AbortController().signal, () => {}), []);
+console.log('Jira filtering checks passed: all five statuses, excluded type/status, missing metadata, no matches.');

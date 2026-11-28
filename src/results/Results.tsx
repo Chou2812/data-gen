@@ -788,6 +788,7 @@ function ResultsTable<Row>({
   );
   const [excelCopied, setExcelCopied] = useState(false);
   const [jiraCopied, setJiraCopied] = useState(false);
+  const [jiraCopyError, setJiraCopyError] = useState(false);
   const [jsonDownloaded, setJsonDownloaded] = useState(false);
 
   const activeColumns = columns.filter((c) => selected.has(c.id));
@@ -848,16 +849,21 @@ function ResultsTable<Row>({
     }
   }
 
-  function copyJira() {
+  async function copyJira() {
     if (rows.length === 0 || activeColumns.length === 0) return;
+    setJiraCopyError(false);
+    setJiraCopied(false);
     const headers = activeColumns.map((c) => c.label);
     const headerRow = "||" + headers.join("||") + "||";
     const lines = rows.map(
       (r) => "|" + activeColumns.map((c) => c.jira(r)).join("|") + "|",
     );
-    void navigator.clipboard
-      .writeText([headerRow, ...lines].join("\n"))
-      .then(() => flash(setJiraCopied));
+    try {
+      await navigator.clipboard.writeText([headerRow, ...lines].join("\n"));
+      flash(setJiraCopied);
+    } catch {
+      setJiraCopyError(true);
+    }
   }
 
   function downloadJson() {
@@ -918,6 +924,13 @@ function ResultsTable<Row>({
           copy
         </span>
       </div>
+
+      {jiraCopyError && (
+        <p role="alert" className="mb-3 text-sm text-red-600">
+          Could not copy to the clipboard. Check browser and organization
+          clipboard permissions, then try again.
+        </p>
+      )}
 
       {rows.length === 0 ? (
         <p className="py-5 text-muted-foreground">{emptyMessage}</p>

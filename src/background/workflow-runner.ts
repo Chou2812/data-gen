@@ -1,3 +1,4 @@
+import { openResultsTab } from "@/lib/open-results";
 import {
   fetchFirstListItem,
   fetchWorkflowStatus,
@@ -12,10 +13,7 @@ import {
   type WorkflowJobState,
   type WorkflowRow,
 } from "@/lib/workflow-state";
-import {
-  RESULTS_STORAGE_KEY,
-  type ResultEnvelope,
-} from "@/types/meta-title";
+import type { ResultEnvelope } from "@/types/meta-title";
 import type { PimType } from "@/types/qa";
 
 const BATCH_SIZE = 50;
@@ -223,8 +221,7 @@ async function fetchOne(
 
 async function openResults(envelope: ResultEnvelope) {
   try {
-    await chrome.storage.session.set({ [RESULTS_STORAGE_KEY]: envelope });
-    await chrome.tabs.create({ url: chrome.runtime.getURL("results.html") });
+    await openResultsTab(envelope);
   } catch {
     // best-effort
   }

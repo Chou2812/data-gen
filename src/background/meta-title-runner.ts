@@ -1,3 +1,4 @@
+import { openResultsTab } from "@/lib/open-results";
 import type { MetaResponse } from "@/lib/meta-messages";
 import {
   DEFAULT_META_STATE,
@@ -10,7 +11,6 @@ import { sendToOffscreen } from "@/lib/offscreen-parser";
 import { SAMSUNG_BASE } from "@/lib/qa-api";
 import { activeSleep } from "@/lib/sw-keepalive";
 import {
-  RESULTS_STORAGE_KEY,
   type CompareTitleRow,
   type MetaTitleRow,
   type ResultEnvelope,
@@ -402,8 +402,7 @@ function makeCompareRow(
 
 async function openResults(envelope: ResultEnvelope) {
   try {
-    await chrome.storage.session.set({ [RESULTS_STORAGE_KEY]: envelope });
-    await chrome.tabs.create({ url: chrome.runtime.getURL("results.html") });
+    await openResultsTab(envelope);
   } catch {
     // Best-effort — state still has the rows; user can manually open.
   }

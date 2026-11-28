@@ -11,10 +11,22 @@ export interface JiraRow {
 
 export const JIRA_BASE_URL = "https://jira.secext.samsung.net";
 
+const PDP_ISSUE_TYPES = new Set(["PDP Task", "PDP Task(automatic)"]);
+
+const PDP_STATUSES = new Set([
+  "PRODUCTION QA",
+  "PRODUCTION",
+  "FINAL QA",
+  "READY FOR LIVE",
+  "KNOX APPROVAL",
+]);
+
 interface Issue {
   key: string;
   fields: {
     summary: string;
+    issuetype?: { name: string };
+    status?: { name: string };
     issuelinks?: {
       type: { inward: string; outward: string };
       inwardIssue?: Issue;
@@ -182,16 +194,35 @@ export async function lookupJira(
   const root = await get<Issue>(
     `issue/${encodeURIComponent(ticket)}?fields=summary,issuelinks`,
   );
-  const targets: { issue: Issue; relationship: string }[] = [];
+  const linkedIssues: { issue: Issue; relationship: string }[] = [];
   for (const link of root.fields.issuelinks ?? []) {
     if (link.inwardIssue) {
-      targets.push({ issue: link.inwardIssue, relationship: link.type.inward });
+      linkedIssues.push({ issue: link.inwardIssue, relationship: link.type.inward });
     }
     if (link.outwardIssue) {
-      targets.push({ issue: link.outwardIssue, relationship: link.type.outward });
+      linkedIssues.push({ issue: link.outwardIssue, relationship: link.type.outward });
     }
   }
-  await progress(`Found ${targets.length} Issue Links.`, 0, targets.length);
+  const targets: typeof linkedIssues = [];
+  const details = new Map<string, Issue>();
+  for (const linked of linkedIssues) {
+    signal.throwIfAborted();
+    let issue = details.get(linked.issue.key) ?? linked.issue;
+    if (!issue.fields?.issuetype?.name || !issue.fields?.status?.name) {
+      await progress(`Checking type and status: ${issue.key}`, 0, 0);
+      issue = await get<Issue>(
+        `issue/${encodeURIComponent(issue.key)}?fields=summary,issuetype,status`,
+      );
+    }
+    details.set(linked.issue.key, issue);
+    if (
+      PDP_ISSUE_TYPES.has(issue.fields.issuetype?.name ?? "") &&
+      PDP_STATUSES.has(issue.fields.status?.name ?? "")
+    ) {
+      targets.push({ ...linked, issue });
+    }
+  }
+  await progress(`Found ${targets.length} matching Issue Links.`, 0, targets.length);
 
   const cache = new Map<string, Omit<JiraRow, "relationship">>();
   const rows: JiraRow[] = [];

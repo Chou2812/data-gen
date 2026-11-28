@@ -1,3 +1,4 @@
+import { openResultsTab } from "@/lib/open-results";
 import type { ModelResponse } from "@/lib/model-messages";
 import {
   DEFAULT_MODEL_STATE,
@@ -8,10 +9,7 @@ import {
 } from "@/lib/model-lookup-state";
 import { sendToOffscreen } from "@/lib/offscreen-parser";
 import { activeSleep } from "@/lib/sw-keepalive";
-import {
-  RESULTS_STORAGE_KEY,
-  type ResultEnvelope,
-} from "@/types/meta-title";
+import type { ResultEnvelope } from "@/types/meta-title";
 
 let stateCache: ModelJobState | null = null;
 let runPromise: Promise<void> | null = null;
@@ -208,8 +206,7 @@ async function run(urls: string[]) {
 
 async function openResults(envelope: ResultEnvelope) {
   try {
-    await chrome.storage.session.set({ [RESULTS_STORAGE_KEY]: envelope });
-    await chrome.tabs.create({ url: chrome.runtime.getURL("results.html") });
+    await openResultsTab(envelope);
   } catch {
     // Best-effort — state still has the rows; user can manually open.
   }

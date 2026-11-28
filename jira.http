@@ -1,0 +1,25 @@
+# VS Code REST Client: browser session cookie supplied for local API testing.
+@baseUrl = https://jira.secext.samsung.net
+@ticket = WSC20200018-39916
+@cookie = cookieout_Persistence_Profile-CMP-lWo88g.ad8814fc-fc46-4f6b-8e64-65cf2fd56b97.53ed2d30-a2f8-43a3-a1be-958b98419a16=JvLqrPGMAXa+uVlV96kCkClwVY7MaKFkEg1w1p1sz6pFa7Z+VgMtlcmzoEqSc3k7PY++HXHY+VW+tSivmqd39A==; incap_ses_946_3016549=wc95auEM7j/x4MbatN4gDRXYuGoAAAAAnCyBmlF7oV4osnjumBeeSg==; JSESSIONID=C61EA538BCF23D7EF950813BCD676C1D.prd-jira-node04; visid_incap_3016549=hmrFV9ZTT5unQbZIOpEzk1cZtmoAAAAAQ0IPAAAAAADilI6dIyuN52QlGOAgtIA1; atlassian.xsrf.token=BMRF-BYRV-0HW1-82W5_3ea6d1f4cfb86cf025026aee1dbaef7a25744f97_lin
+
+### Ticket info: summary, type, status, and direct Issue Links
+GET {{baseUrl}}/rest/api/2/issue/{{ticket}}?fields=summary,issuetype,status,issuelinks
+Accept: application/json, text/javascript, */*; q=0.01
+Cache-Control: no-cache
+Pragma: no-cache
+Cookie: {{cookie}}
+Referer: {{baseUrl}}/browse/{{ticket}}
+X-Requested-With: XMLHttpRequest
+
+### SLA panel (endpoint from the supplied curl)
+GET {{baseUrl}}/rest/tts-api/latest/slaCard/sla-panel/{{ticket}}?_={{$timestamp}}
+Accept: application/json, text/javascript, */*; q=0.01
+Accept-Language: en-US,en;q=0.9
+Cache-Control: no-cache
+Content-Type: application/json
+Pragma: no-cache
+Cookie: {{cookie}}
+Referer: {{baseUrl}}/browse/{{ticket}}
+X-Atlassian-Mau-Ignore: true
+X-Requested-With: XMLHttpRequest
