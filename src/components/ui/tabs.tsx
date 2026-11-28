@@ -14,15 +14,19 @@ interface TabsProps {
   value: string;
   onChange: (id: string) => void;
   className?: string;
+  tabListClassName?: string;
 }
 
-export function Tabs({ items, value, onChange, className }: TabsProps) {
+export function Tabs({ items, value, onChange, className, tabListClassName }: TabsProps) {
   const current = items.find((i) => i.id === value) ?? items[0];
   return (
     <div className={cn("flex flex-col", className)}>
       <div
         role="tablist"
-        className="flex gap-1 overflow-x-auto border-b border-border bg-gradient-to-b from-brand-purple-soft/40 to-transparent px-1.5 pt-1.5"
+        className={cn(
+          "flex gap-1 overflow-x-auto border-b border-border bg-gradient-to-b from-brand-purple-soft/40 to-transparent px-1.5 pt-1.5",
+          tabListClassName,
+        )}
       >
         {items.map((it) => {
           const active = it.id === current?.id;

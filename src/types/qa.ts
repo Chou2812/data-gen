@@ -58,6 +58,25 @@ export interface PimInfoResponse {
   data?: { modelUrlList?: ModelUrlEntry[] };
 }
 
+export interface PimFamilyModels {
+  familyId: string;
+  familyName: string;
+  modelCode: string;
+  relatedModels: ModelUrlEntry[];
+}
+
+export interface ModelFamilyResultRow {
+  modelCode: string;
+  familyId: string;
+  familyName: string;
+}
+
+export interface ModelFamilyBatchResult {
+  rows: ModelFamilyResultRow[];
+  missing: string[];
+  failed: string[];
+}
+
 export interface QaResultRow {
   siteCode: string;
   modelKeyword: string;

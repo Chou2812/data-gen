@@ -39,6 +39,7 @@ export interface WorkflowResultRow {
 }
 
 export type ResultEnvelope =
+  | { kind: "brief"; filename: string; rows: import("./brief").BriefResultRow[] }
   | { kind: "qa"; rows: import("./qa").QaResultRow[] }
   | {
       kind: "jira";
@@ -48,6 +49,7 @@ export type ResultEnvelope =
   | { kind: "metaTitle"; flavor: MetaTitleKind; rows: MetaTitleRow[] }
   | { kind: "compareTitle"; rows: CompareTitleRow[] }
   | { kind: "modelLookup"; rows: ModelLookupResultRow[] }
+  | ({ kind: "modelFamily" } & import("./qa").ModelFamilyBatchResult)
   | {
       kind: "workflow";
       siteCode: string;

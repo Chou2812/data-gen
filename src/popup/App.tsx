@@ -1,8 +1,10 @@
 import { useState } from "react";
+import { BriefConverterTab } from "@/popup/tabs/BriefConverterTab";
 import { JiraTab } from "@/popup/tabs/JiraTab";
 
 import { Tabs, type TabItem } from "@/components/ui/tabs";
 import { MetaTitleTab } from "@/popup/tabs/MetaTitleTab";
+import { ModelFamilyTab } from "@/popup/tabs/ModelFamilyTab";
 import { ModelLookupTab } from "@/popup/tabs/ModelLookupTab";
 import { QaGenerationTab } from "@/popup/tabs/QaGenerationTab";
 import { WorkflowInformationTab } from "@/popup/tabs/WorkflowInformationTab";
@@ -10,6 +12,7 @@ import { WorkflowInformationTab } from "@/popup/tabs/WorkflowInformationTab";
 const TABS: TabItem[] = [
   { id: "qa", label: "QA Gen", content: <QaGenerationTab /> },
   { id: "model", label: "Model Lookup", content: <ModelLookupTab /> },
+  { id: "modelFamily", label: "Model Family", content: <ModelFamilyTab /> },
   { id: "metaTitle", label: "Meta Title", content: <MetaTitleTab /> },
   {
     id: "workflow",
@@ -17,6 +20,7 @@ const TABS: TabItem[] = [
     content: <WorkflowInformationTab />,
   },
   { id: "jira", label: "JIRA", content: <JiraTab /> },
+  { id: "brief", label: "Brief Converter", content: <BriefConverterTab /> },
 ];
 
 export default function App() {
@@ -42,7 +46,12 @@ export default function App() {
           </span>
         </div>
       </header>
-      <Tabs items={TABS} value={active} onChange={setActive} />
+      <Tabs
+        items={TABS}
+        value={active}
+        onChange={setActive}
+        tabListClassName="grid grid-cols-4"
+      />
       <Signature />
     </div>
   );

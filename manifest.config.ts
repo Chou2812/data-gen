@@ -42,6 +42,7 @@ export default defineManifest({
         "https://chou2812.github.io/data-gen/",
         "https://chou2812.github.io/data-gen/index.html",
         "https://chou2812.github.io/data-gen/results/",
+        "https://chou2812.github.io/data-gen/brief-results/",
       ],
       js: ["src/results/hosted.ts"],
     },

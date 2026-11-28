@@ -1,5 +1,7 @@
-import { RESULTS_PAGE_URL, resultsStorageKey } from "@/lib/open-results";
+import { openResultsTab, resultsPageUrl, resultsStorageKey } from "@/lib/open-results";
 import type { DataEntry } from "@/types";
+import type { ResultEnvelope } from "@/types/meta-title";
+import { fetchFamilyModels, fetchModelFamilies } from "@/lib/qa-api";
 import type { RuntimeMessage } from "@/lib/messages";
 import type { JiraMessage } from "@/lib/jira-messages";
 import type { MetaMessage } from "@/lib/meta-messages";
@@ -131,19 +133,31 @@ chrome.runtime.onMessage.addListener(
     (async () => {
       try {
         switch (message.type) {
+          case "LOOKUP_FAMILY_MODELS": {
+            const result = await fetchFamilyModels(message.modelCode, message.siteCode, message.pimType);
+            sendResponse({ ok: true, result });
+            return;
+          }
+          case "OPEN_MODEL_FAMILY_RESULTS": {
+            const result = await fetchModelFamilies(message.modelCodes, message.siteCode, message.pimType);
+            await openResultsTab({ kind: "modelFamily", ...result });
+            sendResponse({ ok: true });
+            return;
+          }
           case "GET_TAB_RESULTS": {
             const tabId = sender.tab?.id;
             if (
               tabId === undefined ||
-              sender.url !== chrome.runtime.getURL("results.html") ||
-              sender.tab?.url !== RESULTS_PAGE_URL
+              sender.url !== chrome.runtime.getURL("results.html")
             ) {
               sendResponse({ ok: false });
               return;
             }
             const key = resultsStorageKey(tabId);
             const stored = await chrome.storage.session.get(key);
-            sendResponse({ ok: true, envelope: stored[key] });
+            const envelope = stored[key] as ResultEnvelope | undefined;
+            const matchesRoute = envelope && sender.tab?.url === resultsPageUrl(envelope.kind);
+            sendResponse(matchesRoute ? { ok: true, envelope } : { ok: false });
             return;
           }
           case "ADD_ITEM": {

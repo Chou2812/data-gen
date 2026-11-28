@@ -1,4 +1,7 @@
 import type {
+  ModelFamilyBatchResult,
+  ModelUrlEntry,
+  PimFamilyModels,
   PimInfoResponse,
   PimListItem,
   PimListResponse,
@@ -116,6 +119,83 @@ export async function fetchFirstListItem(
     );
   }
   return item;
+}
+
+export async function fetchFamilyModels(
+  modelCode: string,
+  siteCode = "th",
+  pimType: PimType = "b2c",
+): Promise<PimFamilyModels> {
+  const target = modelCode.trim().toUpperCase();
+  if (!target) throw new Error("Enter a model code.");
+
+  const result = await findFamilyModels(target, siteCode, pimType);
+  if (!result) throw new Error(`No PIM family contains ${target} for ${siteCode}.`);
+  return result;
+}
+
+async function findFamilyModels(
+  target: string,
+  siteCode: string,
+  pimType: PimType,
+): Promise<PimFamilyModels | null> {
+  const listing = await fetchJson<PimListResponse>(
+    buildListUrl(siteCode, target, pimType),
+  );
+  const checkedFamilies = new Set<string>();
+
+  for (const item of listing.data?.list ?? []) {
+    if (!item.familyId || checkedFamilies.has(item.familyId)) continue;
+    checkedFamilies.add(item.familyId);
+
+    const url = buildInfoUrl({ ...item, siteCode: item.siteCode || siteCode }, pimType);
+    const detail = await fetchJson<PimInfoResponse>(url);
+    const models = new Map<string, ModelUrlEntry>();
+    for (const model of detail.data?.modelUrlList ?? []) {
+      const code = model.modelCode?.trim().toUpperCase();
+      if (code && !models.has(code)) models.set(code, { ...model, modelCode: code });
+    }
+
+    if (models.delete(target)) {
+      return {
+        familyId: item.familyId,
+        familyName: new URL(url).searchParams.get("familyName") ?? "",
+        modelCode: target,
+        relatedModels: [...models.values()],
+      };
+    }
+  }
+
+  return null;
+}
+
+export async function fetchModelFamilies(
+  modelCodes: string[],
+  siteCode: string,
+  pimType: PimType,
+): Promise<ModelFamilyBatchResult> {
+  const codes = new Set(modelCodes.map((code) => code.trim().toUpperCase()).filter(Boolean));
+  if (!codes.size) throw new Error("Enter at least one model code.");
+
+  const result: ModelFamilyBatchResult = { rows: [], missing: [], failed: [] };
+  for (const modelCode of codes) {
+    try {
+      const family = await findFamilyModels(modelCode, siteCode, pimType);
+      if (family) {
+        result.rows.push({ modelCode, familyId: family.familyId, familyName: family.familyName });
+      } else {
+        result.missing.push(modelCode);
+      }
+    } catch {
+      result.failed.push(modelCode);
+    }
+  }
+  result.rows.sort((a, b) =>
+    a.familyName.localeCompare(b.familyName) ||
+    a.familyId.localeCompare(b.familyId) ||
+    a.modelCode.localeCompare(b.modelCode),
+  );
+  return result;
 }
 
 export const WORKFLOW_STATUS_URL = `${SAMSUNG_BASE}/sysapi/v6/check/workflow-status`;

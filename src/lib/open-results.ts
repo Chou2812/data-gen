@@ -2,6 +2,12 @@ import type { ResultEnvelope } from "@/types/meta-title";
 
 export const RESULTS_PAGE_URL = "https://chou2812.github.io/data-gen/results/";
 
+export function resultsPageUrl(kind: ResultEnvelope["kind"]): string {
+  return kind === "brief"
+    ? "https://chou2812.github.io/data-gen/brief-results/"
+    : RESULTS_PAGE_URL;
+}
+
 export function resultsStorageKey(tabId: number): string {
   return `results:${tabId}`;
 }
@@ -16,7 +22,7 @@ export async function openResultsTab(envelope: ResultEnvelope): Promise<void> {
   const key = resultsStorageKey(id);
   try {
     await chrome.storage.session.set({ [key]: envelope });
-    await chrome.tabs.update(id, { url: RESULTS_PAGE_URL, active: true });
+    await chrome.tabs.update(id, { url: resultsPageUrl(envelope.kind), active: true });
   } catch (error) {
     await Promise.allSettled([chrome.storage.session.remove(key), chrome.tabs.remove(id)]);
     throw error;

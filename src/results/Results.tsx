@@ -1,11 +1,12 @@
 import type { ReactNode } from "react";
 import { useEffect, useMemo, useState } from "react";
 
+import { BriefResults } from "./BriefResults";
 import { Button } from "@/components/ui/button";
 import { Tabs, type TabItem } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import type { JiraRow } from "@/lib/jira";
-import type { QaResultRow } from "@/types/qa";
+import type { ModelFamilyResultRow, QaResultRow } from "@/types/qa";
 import type {
   CompareTitleRow,
   MetaTitleRow,
@@ -183,6 +184,29 @@ const META_COLUMNS: Column<MetaTitleRow>[] = [
       r.error ? `<span style="color:#dc2626">${escapeHtml(r.error)}</span>` : "",
     cell: (r) =>
       r.error ? <span className="text-destructive">{r.error}</span> : "",
+  },
+];
+
+const FAMILY_GROUP_COLORS = [
+  "#e5efff", "#e1f5e9", "#fff0d8", "#f0e7ff", "#fce6eb", "#ddf3f4",
+];
+
+const MODEL_FAMILY_COLUMNS: Column<ModelFamilyResultRow>[] = [
+  {
+    id: "modelCode",
+    label: "Model Code",
+    text: (row) => row.modelCode,
+    jira: (row) => row.modelCode,
+    html: (row) => escapeHtml(row.modelCode),
+    cell: (row) => <span className="font-mono font-semibold">{row.modelCode}</span>,
+  },
+  {
+    id: "familyName",
+    label: "Family Name",
+    text: (row) => row.familyName,
+    jira: (row) => row.familyName,
+    html: (row) => escapeHtml(row.familyName),
+    cell: (row) => row.familyName,
   },
 ];
 
@@ -582,6 +606,9 @@ export function Results() {
     );
   }
 
+  if (envelope.kind === "brief") {
+    return <BriefResults filename={envelope.filename} rows={envelope.rows} />;
+  }
   if (envelope.kind === "qa") {
     return <QaResultsView rows={envelope.rows} active={activeTab} setActive={setActiveTab} />;
   }
@@ -599,6 +626,35 @@ export function Results() {
           columns={META_COLUMNS}
           emptyMessage="No URLs were processed."
           jsonFilename={`meta-title-${envelope.flavor}`}
+        />
+      </div>
+    );
+  }
+  if (envelope.kind === "modelFamily") {
+    const { rows, missing, failed } = envelope;
+    const total = rows.length + missing.length + failed.length;
+    return (
+      <div className="text-sm">
+        <PageHeader
+          eyebrow="Model family"
+          title="Model Family Results"
+          subtitle={`${rows.length} of ${total} model codes matched`}
+        />
+        {(missing.length > 0 || failed.length > 0) && (
+          <details className="mb-3 rounded-md border border-border p-3 text-xs">
+            <summary className="cursor-pointer font-medium">
+              {missing.length} not found, {failed.length} lookup errors
+            </summary>
+            {missing.length > 0 && <p className="mt-2 break-words">Not found: {missing.join(", ")}</p>}
+            {failed.length > 0 && <p className="mt-2 break-words">Lookup errors: {failed.join(", ")}</p>}
+          </details>
+        )}
+        <ResultsTable
+          rows={rows}
+          columns={MODEL_FAMILY_COLUMNS}
+          grouping={{ columnId: "familyName", key: (row) => row.familyId }}
+          emptyMessage="No input model codes matched a PIM family."
+          jsonFilename="model-family"
         />
       </div>
     );
@@ -777,12 +833,14 @@ function ResultsTable<Row>({
   emptyMessage,
   countSuffix = "",
   jsonFilename = "results",
+  grouping,
 }: {
   rows: Row[];
   columns: Column<Row>[];
   emptyMessage: string;
   countSuffix?: string;
   jsonFilename?: string;
+  grouping?: { columnId: string; key: (row: Row) => string };
 }) {
   const [selected, setSelected] = useState<Set<string>>(
     () => new Set(columns.length > 0 ? [columns[0].id] : []),
@@ -884,6 +942,18 @@ function ResultsTable<Row>({
     flash(setJsonDownloaded);
   }
 
+  const rowGroups = new Map<string, Row[]>();
+  if (grouping) {
+    for (const row of rows) {
+      const key = grouping.key(row);
+      const group = rowGroups.get(key);
+      if (group) group.push(row);
+      else rowGroups.set(key, [row]);
+    }
+  } else {
+    rowGroups.set("", rows);
+  }
+
   function rowBg(row: Row): string | undefined {
     for (const c of columns) {
       const bg = c.rowBg?.(row);
@@ -971,33 +1041,49 @@ function ResultsTable<Row>({
               })}
             </tr>
           </thead>
-          <tbody>
-            {rows.map((row, i) => {
-              const bg = rowBg(row);
-              const cellStyle = bg ? { background: bg } : undefined;
-              return (
-                <tr key={i}>
-                  {columns.map((c) => {
-                    const isOn = selected.has(c.id);
-                    return (
-                      <td
-                        key={c.id}
-                        className={cn(
-                          "break-all border border-border px-2.5 py-1.5 align-top",
-                          isOn && !bg && "bg-primary/5",
-                        )}
-                        style={cellStyle}
-                      >
-                        <div className={cn(!isOn && "opacity-40")}>
-                          {c.cell(row)}
-                        </div>
-                      </td>
-                    );
-                  })}
-                </tr>
-              );
-            })}
-          </tbody>
+          {Array.from(rowGroups, ([key, group], groupIndex) => (
+            <tbody key={key}>
+              {group.map((row, rowIndex) => {
+                const groupColor = grouping && FAMILY_GROUP_COLORS[groupIndex % FAMILY_GROUP_COLORS.length];
+                const bg = groupColor || rowBg(row);
+                const cellStyle = bg ? { background: bg } : undefined;
+                return (
+                  <tr key={rowIndex} className={cn(grouping && "text-slate-900")}>
+                    {columns.map((column) => {
+                      if (column.id === grouping?.columnId) {
+                        return rowIndex === 0 && (
+                          <th
+                            key={column.id}
+                            scope="rowgroup"
+                            rowSpan={group.length}
+                            className="break-words border border-border px-2.5 py-1.5 text-left align-middle font-semibold"
+                            style={cellStyle}
+                          >
+                            {column.cell(row)}
+                          </th>
+                        );
+                      }
+                      const isOn = selected.has(column.id);
+                      return (
+                        <td
+                          key={column.id}
+                          className={cn(
+                            "break-all border border-border px-2.5 py-1.5 align-top",
+                            isOn && !bg && "bg-primary/5",
+                          )}
+                          style={cellStyle}
+                        >
+                          <div className={cn(!grouping && !isOn && "opacity-40")}>
+                            {column.cell(row)}
+                          </div>
+                        </td>
+                      );
+                    })}
+                  </tr>
+                );
+              })}
+            </tbody>
+          ))}
         </table>
       )}
     </div>
