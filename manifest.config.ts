@@ -24,7 +24,6 @@ export default defineManifest({
     type: "module",
   },
   permissions: [
-    "clipboardWrite",
     "storage",
     "downloads",
     "unlimitedStorage",
@@ -39,14 +38,18 @@ export default defineManifest({
   ],
   content_scripts: [
     {
-      matches: ["http://localhost/results", "http://localhost/results/"],
-      js: ["src/results/localhost.ts"],
+      matches: [
+        "https://chou2812.github.io/data-gen/",
+        "https://chou2812.github.io/data-gen/index.html",
+        "https://chou2812.github.io/data-gen/results/",
+      ],
+      js: ["src/results/hosted.ts"],
     },
   ],
   web_accessible_resources: [
     {
       resources: ["results.html"],
-      matches: ["http://localhost/*"],
+      matches: ["https://chou2812.github.io/*"],
     },
   ],
 });

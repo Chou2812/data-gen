@@ -1,3 +1,4 @@
+import { RESULTS_PAGE_URL, resultsStorageKey } from "@/lib/open-results";
 import type { DataEntry } from "@/types";
 import type { RuntimeMessage } from "@/lib/messages";
 import type { JiraMessage } from "@/lib/jira-messages";
@@ -118,13 +119,33 @@ type AnyMessage =
   | QaMessage
   | MetaMessage
   | ModelMessage
-  | WorkflowMessage;
+  | WorkflowMessage
+  | { type: "GET_TAB_RESULTS" };
+
+chrome.tabs.onRemoved.addListener((tabId) => {
+  void chrome.storage.session.remove(resultsStorageKey(tabId)).catch(console.error);
+});
 
 chrome.runtime.onMessage.addListener(
-  (message: AnyMessage, _sender, sendResponse) => {
+  (message: AnyMessage, sender, sendResponse) => {
     (async () => {
       try {
         switch (message.type) {
+          case "GET_TAB_RESULTS": {
+            const tabId = sender.tab?.id;
+            if (
+              tabId === undefined ||
+              sender.url !== chrome.runtime.getURL("results.html") ||
+              sender.tab?.url !== RESULTS_PAGE_URL
+            ) {
+              sendResponse({ ok: false });
+              return;
+            }
+            const key = resultsStorageKey(tabId);
+            const stored = await chrome.storage.session.get(key);
+            sendResponse({ ok: true, envelope: stored[key] });
+            return;
+          }
           case "ADD_ITEM": {
             const entry: DataEntry = {
               id: makeId(),

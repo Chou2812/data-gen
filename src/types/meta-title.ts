@@ -54,5 +54,3 @@ export type ResultEnvelope =
       pimType: import("./qa").PimType;
       rows: WorkflowResultRow[];
     };
-
-export const RESULTS_STORAGE_KEY = "latestResults";

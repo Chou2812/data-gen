@@ -1,6 +1,12 @@
+const extensionStatus = document.getElementById("data-gen-extension-status");
+
+if (extensionStatus) {
+  extensionStatus.dataset.connected = "true";
+}
+
 const container = document.getElementById("data-gen-results");
 
-if (location.origin === "http://localhost:5173" && container) {
+if (container) {
   const frame = document.createElement("iframe");
   frame.title = "Data Gen Results";
   frame.allow = "clipboard-write";

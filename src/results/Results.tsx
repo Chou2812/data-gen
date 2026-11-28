@@ -6,13 +6,12 @@ import { Tabs, type TabItem } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import type { JiraRow } from "@/lib/jira";
 import type { QaResultRow } from "@/types/qa";
-import {
-  RESULTS_STORAGE_KEY,
-  type CompareTitleRow,
-  type MetaTitleRow,
-  type ModelLookupResultRow,
-  type ResultEnvelope,
-  type WorkflowResultRow,
+import type {
+  CompareTitleRow,
+  MetaTitleRow,
+  ModelLookupResultRow,
+  ResultEnvelope,
+  WorkflowResultRow,
 } from "@/types/meta-title";
 
 interface Column<Row> {
@@ -554,31 +553,33 @@ const COMPARE_COLUMNS: Column<CompareTitleRow>[] = [
 
 // ---------- Top-level page ----------
 export function Results() {
-  const [envelope, setEnvelope] = useState<ResultEnvelope | null>(null);
+  const [envelope, setEnvelope] = useState<ResultEnvelope | null>();
   const [activeTab, setActiveTab] = useState("all");
 
   useEffect(() => {
-    if (typeof chrome === "undefined" || !chrome.storage?.session) {
-      setEnvelope({ kind: "qa", rows: [] });
-      return;
+    async function loadResults() {
+      try {
+        const response: { ok: boolean; envelope?: ResultEnvelope } | undefined =
+          await chrome.runtime.sendMessage({ type: "GET_TAB_RESULTS" });
+        setEnvelope(response?.ok ? response.envelope ?? null : null);
+      } catch {
+        setEnvelope(null);
+      }
     }
-    chrome.storage.session.get(
-      [RESULTS_STORAGE_KEY, "pimResults"],
-      (out) => {
-        const env = out[RESULTS_STORAGE_KEY] as ResultEnvelope | undefined;
-        if (env) {
-          setEnvelope(env);
-          return;
-        }
-        // Backward compat with the legacy `pimResults` key.
-        const legacy = out.pimResults as QaResultRow[] | undefined;
-        setEnvelope({ kind: "qa", rows: legacy ?? [] });
-      },
-    );
+
+    void loadResults();
   }, []);
 
-  if (envelope === null) {
+  if (envelope === undefined) {
     return <p className="text-sm text-muted-foreground">Loading…</p>;
+  }
+
+  if (envelope === null) {
+    return (
+      <p className="text-sm text-muted-foreground">
+        Open a result from the Data Gen extension to view it here.
+      </p>
+    );
   }
 
   if (envelope.kind === "qa") {
