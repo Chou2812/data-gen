@@ -23,9 +23,9 @@ jobs:
       - uses: actions/configure-pages@v5
       - name: Prepare Home and results pages
         run: |
-          mkdir -p _site/results
-          cp site/index.html _site/index.html
-          cp public/icons/icon.png _site/icon.png
+          mkdir -p _site/results _site/public/icons
+          cp index.html _site/index.html
+          cp public/icons/icon.png _site/public/icons/icon.png
           cp results/index.html _site/results/index.html
       - uses: actions/upload-pages-artifact@v3
         with:

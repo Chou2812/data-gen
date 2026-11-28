@@ -15,7 +15,7 @@ export default defineManifest({
   version: pkg.version,
   icons: ICON_PATHS,
   action: {
-    default_popup: "index.html",
+    default_popup: "popup.html",
     default_title: "Data Gen",
     default_icon: ICON_PATHS,
   },

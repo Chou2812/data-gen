@@ -25,7 +25,7 @@ export default defineConfig(({ isPreview }) => ({
     emptyOutDir: true,
     rollupOptions: {
       input: {
-        main: path.resolve(__dirname, "index.html"),
+        popup: path.resolve(__dirname, "popup.html"),
         results: path.resolve(__dirname, "results.html"),
         offscreen: path.resolve(__dirname, "offscreen.html"),
       },
