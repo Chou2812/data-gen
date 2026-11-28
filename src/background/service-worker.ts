@@ -1,6 +1,16 @@
 import type { DataEntry } from "@/types";
 import type { RuntimeMessage } from "@/lib/messages";
+import type { JiraMessage } from "@/lib/jira-messages";
+import type { MetaMessage } from "@/lib/meta-messages";
+import type { ModelMessage } from "@/lib/model-messages";
 import type { QaMessage } from "@/lib/qa-messages";
+import type { WorkflowMessage } from "@/lib/workflow-messages";
+import {
+  handleGetState as handleJiraGetState,
+  handleReset as handleJiraReset,
+  handleStart as handleJiraStart,
+  handleStop as handleJiraStop,
+} from "./jira-runner";
 import {
   addEntry,
   clearEntries,
@@ -20,6 +30,26 @@ import {
   handleStop,
   handleToggleCheck,
 } from "./qa-runner";
+import {
+  handleGetState as handleMetaGetState,
+  handleReset as handleMetaReset,
+  handleStartCompare as handleMetaStartCompare,
+  handleStartFetch as handleMetaStartFetch,
+  handleStop as handleMetaStop,
+} from "./meta-title-runner";
+import {
+  handleGetState as handleModelGetState,
+  handleReset as handleModelReset,
+  handleStart as handleModelStart,
+  handleStop as handleModelStop,
+} from "./model-lookup-runner";
+import {
+  handleGetState as handleWorkflowGetState,
+  handleReset as handleWorkflowReset,
+  handleSetConfig as handleWorkflowSetConfig,
+  handleStart as handleWorkflowStart,
+  handleStop as handleWorkflowStop,
+} from "./workflow-runner";
 
 function makeId(): string {
   if (typeof crypto !== "undefined" && "randomUUID" in crypto) {
@@ -82,7 +112,13 @@ async function fetchHtml(
   }
 }
 
-type AnyMessage = RuntimeMessage | QaMessage;
+type AnyMessage =
+  | RuntimeMessage
+  | JiraMessage
+  | QaMessage
+  | MetaMessage
+  | ModelMessage
+  | WorkflowMessage;
 
 chrome.runtime.onMessage.addListener(
   (message: AnyMessage, _sender, sendResponse) => {
@@ -127,6 +163,18 @@ chrome.runtime.onMessage.addListener(
             sendResponse(await fetchHtml(message.url, message.cookieOrigin));
             return;
           }
+          case "JIRA_GET_STATE":
+            sendResponse(await handleJiraGetState());
+            return;
+          case "JIRA_START":
+            sendResponse(await handleJiraStart({ ticket: message.ticket }));
+            return;
+          case "JIRA_STOP":
+            sendResponse(await handleJiraStop());
+            return;
+          case "JIRA_RESET":
+            sendResponse(await handleJiraReset());
+            return;
           case "QA_GET_STATE":
             sendResponse(await handleGetState());
             return;
@@ -161,6 +209,64 @@ chrome.runtime.onMessage.addListener(
             return;
           case "QA_STOP":
             sendResponse(await handleStop());
+            return;
+          case "META_GET_STATE":
+            sendResponse(await handleMetaGetState());
+            return;
+          case "META_START_FETCH":
+            sendResponse(
+              await handleMetaStartFetch({
+                flavor: message.flavor,
+                urls: message.urls,
+              }),
+            );
+            return;
+          case "META_START_COMPARE":
+            sendResponse(
+              await handleMetaStartCompare({
+                qaUrls: message.qaUrls,
+                liveUrls: message.liveUrls,
+              }),
+            );
+            return;
+          case "META_STOP":
+            sendResponse(await handleMetaStop());
+            return;
+          case "META_RESET":
+            sendResponse(await handleMetaReset());
+            return;
+          case "MODEL_GET_STATE":
+            sendResponse(await handleModelGetState());
+            return;
+          case "MODEL_START":
+            sendResponse(await handleModelStart({ urls: message.urls }));
+            return;
+          case "MODEL_STOP":
+            sendResponse(await handleModelStop());
+            return;
+          case "MODEL_RESET":
+            sendResponse(await handleModelReset());
+            return;
+          case "WORKFLOW_GET_STATE":
+            sendResponse(await handleWorkflowGetState());
+            return;
+          case "WORKFLOW_SET_CONFIG":
+            sendResponse(
+              await handleWorkflowSetConfig({
+                siteCode: message.siteCode,
+                pimType: message.pimType,
+                bulk: message.bulk,
+              }),
+            );
+            return;
+          case "WORKFLOW_START":
+            sendResponse(await handleWorkflowStart());
+            return;
+          case "WORKFLOW_STOP":
+            sendResponse(await handleWorkflowStop());
+            return;
+          case "WORKFLOW_RESET":
+            sendResponse(await handleWorkflowReset());
             return;
         }
       } catch (err) {

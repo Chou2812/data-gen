@@ -1,20 +1,18 @@
 import { extractMetaTitle } from "@/lib/extract-meta";
 import { extractModelCode } from "@/lib/extract-model";
 
-interface OffscreenParseRequest {
+interface OffscreenParseHtmlRequest {
   type: "OFFSCREEN_PARSE_HTML";
   html: string;
   needModel: boolean;
 }
 
-interface OffscreenParseResponse {
-  ok: true;
-  title: string;
-  source: string;
-  modelCode: string;
+interface OffscreenParseModelRequest {
+  type: "OFFSCREEN_PARSE_MODEL";
+  html: string;
 }
 
-function isParseRequest(msg: unknown): msg is OffscreenParseRequest {
+function isParseHtmlRequest(msg: unknown): msg is OffscreenParseHtmlRequest {
   return (
     !!msg &&
     typeof msg === "object" &&
@@ -23,19 +21,39 @@ function isParseRequest(msg: unknown): msg is OffscreenParseRequest {
   );
 }
 
+function isParseModelRequest(msg: unknown): msg is OffscreenParseModelRequest {
+  return (
+    !!msg &&
+    typeof msg === "object" &&
+    (msg as { type?: unknown }).type === "OFFSCREEN_PARSE_MODEL" &&
+    typeof (msg as { html?: unknown }).html === "string"
+  );
+}
+
 chrome.runtime.onMessage.addListener((msg, _sender, sendResponse) => {
-  if (!isParseRequest(msg)) return false;
-  const meta = extractMetaTitle(msg.html);
-  const result: OffscreenParseResponse = {
-    ok: true,
-    title: meta.title ?? "",
-    source: meta.source,
-    modelCode: "",
-  };
-  if (msg.needModel) {
-    const m = extractModelCode(msg.html);
-    result.modelCode = m.modelCode ?? m.modelName ?? "";
+  if (isParseHtmlRequest(msg)) {
+    const meta = extractMetaTitle(msg.html);
+    const reply = {
+      ok: true,
+      title: meta.title ?? "",
+      source: meta.source,
+      modelCode: "",
+    };
+    if (msg.needModel) {
+      const m = extractModelCode(msg.html);
+      reply.modelCode = m.modelCode ?? m.modelName ?? "";
+    }
+    sendResponse(reply);
+    return true;
   }
-  sendResponse(result);
-  return true;
+  if (isParseModelRequest(msg)) {
+    const m = extractModelCode(msg.html);
+    sendResponse({
+      modelCode: m.modelCode ?? "",
+      modelName: m.modelName ?? "",
+      source: m.source,
+    });
+    return true;
+  }
+  return false;
 });

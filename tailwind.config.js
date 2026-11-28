@@ -40,11 +40,26 @@ export default {
           DEFAULT: "hsl(var(--card))",
           foreground: "hsl(var(--card-foreground))",
         },
+        success: {
+          DEFAULT: "hsl(var(--success))",
+          foreground: "hsl(var(--success-foreground))",
+        },
+        brand: {
+          purple: "hsl(var(--brand-purple))",
+          "purple-soft": "hsl(var(--brand-purple-soft))",
+          cream: "hsl(var(--brand-cream))",
+          teal: "hsl(var(--brand-teal))",
+          "teal-soft": "hsl(var(--brand-teal-soft))",
+          coral: "hsl(var(--brand-coral))",
+        },
       },
       borderRadius: {
         lg: "var(--radius)",
         md: "calc(var(--radius) - 2px)",
         sm: "calc(var(--radius) - 4px)",
+      },
+      boxShadow: {
+        soft: "0 1px 2px hsl(var(--brand-purple) / 0.06), 0 4px 16px -8px hsl(var(--brand-purple) / 0.18)",
       },
     },
   },

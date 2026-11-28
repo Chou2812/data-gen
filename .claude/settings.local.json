@@ -9,7 +9,8 @@
       "Bash(make rebuild *)",
       "Bash(make package *)",
       "Bash(npm run *)",
-      "Bash(echo \"exit=$?\")"
+      "Bash(echo \"exit=$?\")",
+      "Bash(echo \"Exit: $?\")"
     ]
   }
 }

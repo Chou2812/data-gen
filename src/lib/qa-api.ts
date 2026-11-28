@@ -93,11 +93,21 @@ async function fetchJson<T>(url: string): Promise<T> {
 }
 
 export async function fetchEntryInfo(entry: QaEntry): Promise<PimInfoResponse> {
-  const listUrl = buildListUrl(
+  const item = await fetchFirstListItem(
     entry.siteCode,
     entry.modelKeyword,
     entry.pimType,
   );
+  const infoUrl = buildInfoUrl(item, entry.pimType);
+  return fetchJson<PimInfoResponse>(infoUrl);
+}
+
+export async function fetchFirstListItem(
+  siteCode: string,
+  modelKeyword: string,
+  pimType: PimType,
+): Promise<PimListItem> {
+  const listUrl = buildListUrl(siteCode, modelKeyword, pimType);
   const listData = await fetchJson<PimListResponse>(listUrl);
   const item = listData?.data?.list?.[0];
   if (!item) {
@@ -105,8 +115,90 @@ export async function fetchEntryInfo(entry: QaEntry): Promise<PimInfoResponse> {
       `No items found in list (statusCode=${listData?.statusCode}, message=${listData?.statusMessage})`,
     );
   }
-  const infoUrl = buildInfoUrl(item, entry.pimType);
-  return fetchJson<PimInfoResponse>(infoUrl);
+  return item;
+}
+
+export const WORKFLOW_STATUS_URL = `${SAMSUNG_BASE}/sysapi/v6/check/workflow-status`;
+export const WORKFLOW_PAYLOAD_PREFIX = "/content/samsung";
+
+export interface WorkflowEntry {
+  jobId: string;
+  workflowTitle: string;
+  status: string;
+  startTime: string;
+  payload: string;
+  statusInfo: string;
+}
+
+// POSTs the AEM path to /sysapi/v6/check/workflow-status as form-encoded
+// data (path + workflowSearchYn). The response is a JSON array — entries
+// like {workflowTitle, status: "RUNNING"} when a workflow is in flight, or
+// {message, status: "AVAILABLE"} when none.
+export async function fetchWorkflowStatus(
+  pageUrl: string,
+): Promise<{ entries: WorkflowEntry[]; raw: string }> {
+  const path = `${WORKFLOW_PAYLOAD_PREFIX}${pageUrl}`;
+  const cookieHeader = await getCookieHeader();
+  const body = new URLSearchParams({
+    path,
+    workflowSearchYn: "Y",
+  });
+  const res = await fetch(WORKFLOW_STATUS_URL, {
+    method: "POST",
+    credentials: "include",
+    headers: {
+      ...(cookieHeader && { cookie: cookieHeader }),
+      "content-type": "application/x-www-form-urlencoded; charset=UTF-8",
+      accept: "application/json, text/javascript, */*; q=0.01",
+      "x-requested-with": "XMLHttpRequest",
+      referer: `${SAMSUNG_BASE}/`,
+    },
+    body,
+  });
+  if (!res.ok) {
+    const errBody = await res.text().catch(() => "");
+    throw new Error(
+      `HTTP ${res.status} — ${errBody.slice(0, 200) || res.statusText}`,
+    );
+  }
+  const raw = await res.text();
+  console.log("[workflow-status]", path, "→", raw);
+  if (!raw.trim()) return { entries: [], raw };
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    throw new Error(`Non-JSON workflow response: ${raw.slice(0, 200)}`);
+  }
+  if (!Array.isArray(parsed)) return { entries: [], raw };
+  return { entries: parsed.map((item) => normalizeEntry(item)), raw };
+}
+
+function normalizeEntry(raw: unknown): WorkflowEntry {
+  const o =
+    raw && typeof raw === "object" ? (raw as Record<string, unknown>) : {};
+  const str = (k: string): string =>
+    typeof o[k] === "string" ? (o[k] as string) : "";
+  return {
+    jobId: str("jobId"),
+    workflowTitle: str("workflowTitle"),
+    status: str("status"),
+    startTime: str("startTime"),
+    payload: str("payload"),
+    statusInfo: str("statusInfo"),
+  };
+}
+
+export function pickModelUrl(
+  info: PimInfoResponse,
+  modelKeyword: string,
+): string {
+  const list = info?.data?.modelUrlList ?? [];
+  const target = modelKeyword.toUpperCase();
+  const match = list.find(
+    (m) => (m.modelCode || "").toUpperCase() === target,
+  );
+  return match?.modelUrl || list[0]?.modelUrl || "";
 }
 
 export const sleep = (ms: number) =>

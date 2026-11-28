@@ -1,3 +1,4 @@
+import { openResultsTab } from "@/lib/open-results";
 import type { MetaResponse } from "@/lib/meta-messages";
 import {
   DEFAULT_META_STATE,
@@ -6,15 +7,14 @@ import {
   type MetaJobKind,
   type MetaJobState,
 } from "@/lib/meta-state";
+import { sendToOffscreen } from "@/lib/offscreen-parser";
 import { SAMSUNG_BASE } from "@/lib/qa-api";
+import { activeSleep } from "@/lib/sw-keepalive";
 import {
-  RESULTS_STORAGE_KEY,
   type CompareTitleRow,
   type MetaTitleRow,
   type ResultEnvelope,
 } from "@/types/meta-title";
-
-const OFFSCREEN_PATH = "offscreen.html";
 
 let stateCache: MetaJobState | null = null;
 let runPromise: Promise<void> | null = null;
@@ -35,26 +35,6 @@ async function commitState(next: MetaJobState) {
     });
 }
 
-// ---------- Offscreen parser ----------
-let offscreenReady: Promise<void> | null = null;
-
-async function ensureOffscreen() {
-  if (offscreenReady) return offscreenReady;
-  offscreenReady = (async () => {
-    const has = await chrome.offscreen
-      .hasDocument()
-      .catch(() => false);
-    if (has) return;
-    await chrome.offscreen.createDocument({
-      url: OFFSCREEN_PATH,
-      reasons: [chrome.offscreen.Reason.DOM_PARSER],
-      justification:
-        "Parse fetched HTML to extract meta title and model code.",
-    });
-  })();
-  return offscreenReady;
-}
-
 interface ParsedHtml {
   title: string;
   source: string;
@@ -62,14 +42,11 @@ interface ParsedHtml {
 }
 
 async function parseHtml(html: string, needModel: boolean): Promise<ParsedHtml> {
-  await ensureOffscreen();
-  const reply = (await chrome.runtime.sendMessage({
+  return sendToOffscreen<ParsedHtml>({
     type: "OFFSCREEN_PARSE_HTML",
     html,
     needModel,
-  })) as ParsedHtml | undefined;
-  if (!reply) throw new Error("Offscreen parser did not respond");
-  return reply;
+  });
 }
 
 // ---------- Fetch ----------
@@ -230,6 +207,9 @@ async function runFetch(flavor: "qa" | "live", urls: string[]) {
       metaRows: [...rows],
       status: `Fetching… (${i + 1}/${urls.length})`,
     });
+    if (i < urls.length - 1 && !stopRequested) {
+      await activeSleep(200);
+    }
   }
 
   const cur = await getState();
@@ -293,12 +273,12 @@ async function runCompare(qaUrls: string[], liveUrls: string[]) {
   let stopped = false;
 
   const qaResults: CompareFetched[] = [];
-  for (const url of qaUrls) {
+  for (let i = 0; i < qaUrls.length; i++) {
     if (stopRequested) {
       stopped = true;
       break;
     }
-    const r = await fetchAndParseForCompare(url, SAMSUNG_BASE);
+    const r = await fetchAndParseForCompare(qaUrls[i], SAMSUNG_BASE);
     qaResults.push(r);
     if (r.error) failed++;
     done++;
@@ -309,16 +289,19 @@ async function runCompare(qaUrls: string[], liveUrls: string[]) {
       failed,
       status: `Fetching QA… (${done}/${total})`,
     });
+    if (i < qaUrls.length - 1 && !stopRequested) {
+      await activeSleep(200);
+    }
   }
 
   const liveResults: CompareFetched[] = [];
   if (!stopped) {
-    for (const url of liveUrls) {
+    for (let i = 0; i < liveUrls.length; i++) {
       if (stopRequested) {
         stopped = true;
         break;
       }
-      const r = await fetchAndParseForCompare(url);
+      const r = await fetchAndParseForCompare(liveUrls[i]);
       liveResults.push(r);
       if (r.error) failed++;
       done++;
@@ -329,6 +312,9 @@ async function runCompare(qaUrls: string[], liveUrls: string[]) {
         failed,
         status: `Fetching Live… (${done}/${total})`,
       });
+      if (i < liveUrls.length - 1 && !stopRequested) {
+        await activeSleep(200);
+      }
     }
   }
 
@@ -416,8 +402,7 @@ function makeCompareRow(
 
 async function openResults(envelope: ResultEnvelope) {
   try {
-    await chrome.storage.session.set({ [RESULTS_STORAGE_KEY]: envelope });
-    await chrome.tabs.create({ url: chrome.runtime.getURL("results.html") });
+    await openResultsTab(envelope);
   } catch {
     // Best-effort — state still has the rows; user can manually open.
   }
